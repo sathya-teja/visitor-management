@@ -49,3 +49,12 @@ export const admins=asyncHandler(async(_req,res)=>{const {data,error}=await supa
 export const createAdmin=asyncHandler(async(req,res)=>{const p=adminSchema.safeParse(req.body);if(!p.success)throw new AppError(p.error.issues[0].message);const {name,email,password}=p.data;const {data,error}=await supabase.from('admin_users').insert({name,email:email.toLowerCase(),password_hash:await bcrypt.hash(password,12),role:'ADMIN',is_active:true}).select('id,name,email,role,is_active').single();if(error)throw new AppError(error.code==='23505'?'An account with this email already exists':'Unable to create admin');await audit({actorId:req.user.id,action:'ADMIN_CREATED',metadata:{adminId:data.id}});res.status(201).json({admin:data});});
 export const toggleAdmin=asyncHandler(async(req,res)=>{if(req.params.id===req.user.id)throw new AppError('You cannot change your own account status');const {data,error}=await supabase.from('admin_users').update({is_active:req.body.isActive===true}).eq('id',req.params.id).eq('role','ADMIN').select('id,name,email,role,is_active').single();if(error||!data)throw new AppError('Admin account not found',404);await audit({actorId:req.user.id,action:data.is_active?'ADMIN_ACTIVATED':'ADMIN_DEACTIVATED',metadata:{adminId:data.id}});res.json({admin:data});});
 export const logs=asyncHandler(async(_req,res)=>{const {data,error}=await supabase.from('audit_logs').select('id,actor_id,visit_id,action,metadata,created_at,admin_users(name,email),visits(full_name)').order('created_at',{ascending:false}).limit(300);if(error)throw error;res.json({logs:data});});
+
+export const notifications=asyncHandler(async(_req,res)=>{
+  const [list,count]=await Promise.all([
+    supabase.from('visits').select('id,full_name,organization,host_name,created_at').eq('status','PENDING').order('created_at',{ascending:false}).limit(20),
+    supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING')
+  ]);
+  if(list.error)throw list.error; if(count.error)throw count.error;
+  res.json({items:list.data,pendingCount:count.count||0});
+});
