@@ -1,0 +1,1 @@
+const styles={PENDING:'bg-amber-50 text-amber-700',APPROVED:'bg-emerald-50 text-emerald-700',REJECTED:'bg-rose-50 text-rose-700',CHECKED_OUT:'bg-sky-50 text-sky-700'};export default function StatusBadge({status}){return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${styles[status]||'bg-slate-100 text-slate-600'}`}>{status?.replace('_',' ')}</span>}

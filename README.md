@@ -1,0 +1,99 @@
+# Visitor Management System (MVP)
+
+A separate React/Vite + Tailwind frontend and Express API backed by Supabase PostgreSQL and private Supabase Storage. It implements visitor registration with a live camera capture, private photograph storage, admin authorization, visitor status lookup, optional checkout, admin account management, visitor history and audit logs.
+
+## 1. Prerequisites
+
+- Node.js 20+ and npm
+- A Supabase project
+- A modern browser with camera permission (camera access requires `localhost` or HTTPS)
+
+## 2. Configure Supabase
+
+1. Open the Supabase SQL Editor and run `database/migrations/001_initial.sql`.
+2. In **Storage**, create a bucket named `visitor-photos` and keep it **Private**. Do not enable public access.
+3. Copy the project URL and service-role key from Project Settings → API. The service-role key is server-only and must never be placed in the client environment.
+4. This prototype accesses Supabase through the backend service role. Keep the backend private, validate all inputs, and never expose its credentials. For production, add database RLS policies and restrict RPC execution to the backend/service role as part of deployment hardening.
+
+## 3. Configure environment variables
+
+```bash
+cp server/.env.example server/.env
+cp client/.env.example client/.env
+```
+
+Set the values in `server/.env`:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `JWT_SECRET` (use a cryptographically random secret of at least 32 characters)
+- `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`
+- `CLIENT_ORIGIN` (for local development, `http://localhost:5173`)
+
+Set `VITE_API_URL` in `client/.env` if the API is not at `http://localhost:5000/api`.
+
+The Super Admin is provisioned on first successful login from the environment credentials. Admin accounts are created only from the Super Admin dashboard. Change the initial Super Admin password before deployment and rotate credentials through a secure operational process.
+
+## 4. Install and run
+
+From the project root:
+
+```bash
+npm install
+npm run install:all
+npm run dev
+```
+
+Or run the applications separately:
+
+```bash
+cd server && npm install && npm run dev
+cd client && npm install && npm run dev
+```
+
+- Frontend: http://localhost:5173
+- Backend health: http://localhost:5000/api/health
+- Public registration: http://localhost:5173/register
+- Admin login: http://localhost:5173/login
+
+Build the frontend with `cd client && npm run build`; start the API with `cd server && npm start`.
+
+## 5. Workflow
+
+1. A visitor opens `/register` (encode this URL as the entrance QR code).
+2. The visitor enters their details and captures a live photo using the browser camera. The browser sends the captured image as multipart form data; there is no file-upload control.
+3. The API uploads the image to the private bucket, stores the path and visitor data, and returns a high-entropy tracking token. The visitor should keep the resulting status URL private; it is the bearer credential for checking status and checkout.
+4. An administrator signs in and reviews pending requests. Approval or rejection is an atomic database transition; only one admin can win the transition.
+5. An approved visitor can optionally open the same status URL and press **Check out**. Checkout is atomic and cannot be repeated. No automatic checkout is performed.
+
+## 6. API outline
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | `/api/auth/login` | Public, rate limited | Admin login |
+| GET | `/api/auth/me` | Admin | Current account |
+| POST | `/api/public/visits` | Public, rate limited | Register visitor + camera image |
+| GET | `/api/public/visits/status/:token` | Bearer token in URL | Check visitor status |
+| POST | `/api/public/visits/checkout/:token` | Bearer token in URL | Optional checkout |
+| GET | `/api/admin/stats` | Admin | Dashboard counts |
+| GET | `/api/admin/visits` | Admin | Visitor history/search/filter |
+| POST | `/api/admin/visits/:id/approve` | Admin | Approve pending request |
+| POST | `/api/admin/visits/:id/reject` | Admin | Reject pending request |
+| GET | `/api/admin/logs` | Admin | Audit history |
+| GET/POST | `/api/admin/accounts` | Super Admin | List/create admin accounts |
+| PATCH | `/api/admin/accounts/:id/status` | Super Admin | Activate/deactivate admin |
+
+## 7. Security and operational notes
+
+- Admin passwords are bcrypt-hashed. JWTs carry the account ID and role; every authenticated request reloads the account and active status from the database. Frontend role values are never trusted for authorization.
+- Super Admin credentials and JWT signing secret are backend environment variables. The configured Super Admin credential is checked against the environment value; the database record stores a bcrypt hash.
+- Visitor tracking tokens are generated with 256 bits of cryptographic randomness. Only SHA-256 hashes are stored in PostgreSQL.
+- Photos are uploaded to a private bucket. Admin photo links are short-lived signed URLs generated by the backend.
+- Public API routes have rate limits; request fields and image type/size are validated.
+- Approval/rejection and checkout use PostgreSQL conditional updates to prevent duplicate concurrent transitions.
+- The API does not expose a public admin registration endpoint, checkout codes, OTPs, notifications, facial recognition, physical access control, or a “currently inside” view.
+- Use HTTPS in production. Configure a restrictive `CLIENT_ORIGIN`, secure secrets, backups, retention/deletion policy for visitor PII and photos, monitoring, and a production-grade rate limiter/store. Avoid logging visitor PII or bearer tokens.
+
+## 8. Important deployment considerations
+
+This is an MVP foundation, not a compliance certification. Before production use, perform a security review, configure Supabase RLS and least-privilege policies, protect the service-role key, define retention/consent notices, review local privacy obligations, and test backup/restore. The status token is a bearer secret: anyone who obtains it can view the associated visit status and trigger checkout after approval. Do not share it publicly or place it in analytics/referrer logs.
