@@ -4,6 +4,7 @@ import {Search,Check,X,Eye,Download,FileSpreadsheet,RotateCcw,SlidersHorizontal,
 import api,{messageOf} from '../services/api';
 import StatusBadge from '../components/StatusBadge';
 import {useNotifications} from '../context/NotificationContext';
+import {SkeletonCards,SkeletonRows} from '../layouts/ui';
 
 const STATUSES=['PENDING','APPROVED','REJECTED','CHECKED_OUT'];
 const BLANK={status:'',search:'',host:'',from:'',to:''};
@@ -12,8 +13,10 @@ const iso=d=>new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().sli
 const short=v=>v?new Date(v).toLocaleString([],{day:'numeric',month:'short',year:'numeric',hour:'numeric',minute:'2-digit'}):'—';
 
 export default function Visits(){
-  const [visits,setVisits]=useState([]),[f,setF]=useState(BLANK),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[exporting,setExporting]=useState(''),[error,setError]=useState(''),[showFilters,setShowFilters]=useState(false);
-const [params,setParams]=useSearchParams(),{refresh,newArrivals,pendingCount}=useNotifications(),seq=useRef(0);  const set=(k,v)=>setF(s=>({...s,[k]:v}));
+  const [params,setParams]=useSearchParams(),[visits,setVisits]=useState([]),[loading,setLoading]=useState(true),[f,setF]=useState(()=>{const s=params.get('status');return {...BLANK,status:STATUSES.includes(s)?s:''};}),[selected,setSelected]=useState(null),[busy,setBusy]=useState(false),[exporting,setExporting]=useState(''),[error,setError]=useState(''),[showFilters,setShowFilters]=useState(false);
+const {refresh,newArrivals,pendingCount}=useNotifications(),seq=useRef(0);
+  // A ?status= link (from the Overview cards) only seeds the filter; drop it from the URL afterwards.
+  useEffect(()=>{if(params.has('status')){const p=new URLSearchParams(params);p.delete('status');setParams(p,{replace:true});}},[]);  const set=(k,v)=>setF(s=>({...s,[k]:v}));
   const activeCount=Object.values(f).filter(Boolean).length;
   const extraCount=[f.host,f.status,f.from,f.to].filter(Boolean).length;
 
@@ -25,7 +28,7 @@ const [params,setParams]=useSearchParams(),{refresh,newArrivals,pendingCount}=us
     to:f.to?new Date(f.to+'T23:59:59.999').toISOString():undefined
   });
 
-const load=(silent=false)=>{const n=++seq.current;return api.get('/admin/visits',{params:query()}).then(r=>{if(n===seq.current){setVisits(r.data.visits);setError('');}}).catch(e=>{if(!silent&&n===seq.current)setError(messageOf(e));});};
+const load=(silent=false)=>{const n=++seq.current;return api.get('/admin/visits',{params:query()}).then(r=>{if(n===seq.current){setVisits(r.data.visits);setError('');}}).catch(e=>{if(!silent&&n===seq.current)setError(messageOf(e));}).finally(()=>{if(n===seq.current)setLoading(false);});};
   useEffect(()=>{const t=setTimeout(load,300);return()=>clearTimeout(t);},[f]);
 const loadRef=useRef(load);loadRef.current=load;
 useEffect(()=>{
@@ -93,11 +96,11 @@ useEffect(()=>{if(firstRun.current){firstRun.current=false;return;}loadRef.curre
     </div>
 
     {error&&<p className="text-sm text-red-600 mb-3">{error}</p>}
-    <p className="text-xs muted mb-2">{visits.length} record{visits.length===1?'':'s'}{visits.length>=500&&' (showing the latest 500 — narrow the filters; export includes up to 10,000)'}</p>
+    <p className="text-xs muted mb-2" aria-live="polite">{loading?'Loading records…':<>{visits.length} record{visits.length===1?'':'s'}{visits.length>=500&&' (showing the latest 500 — narrow the filters; export includes up to 10,000)'}</>}</p>
 
     {/* Phones: cards */}
     <ul className="sm:hidden space-y-3">
-      {visits.map(v=><li key={v.id} role="button" tabIndex={0} onClick={()=>setSelected(v)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(v);}}}
+      {loading?<SkeletonCards rows={4}/>:visits.map(v=><li key={v.id} role="button" tabIndex={0} onClick={()=>setSelected(v)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setSelected(v);}}}
         className={`panel p-4 border-l-4 ${ACCENT[v.status]||'border-l-slate-300'} active:bg-slate-50 transition-colors cursor-pointer`}>
         <div className="flex items-start gap-3">
           <div className="avatar !w-10 !h-10 shrink-0">{v.full_name?.[0]?.toUpperCase()||'?'}</div>
@@ -111,13 +114,13 @@ useEffect(()=>{if(firstRun.current){firstRun.current=false;return;}loadRef.curre
         </div>
         <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between text-sm font-semibold text-blue-700"><span>{v.status==='PENDING'?'Review request':'View details'}</span><ChevronRight size={16}/></div>
       </li>)}
-      {!visits.length&&<li className="panel p-10 text-center muted text-sm">No visitor records found.</li>}
+      {!loading&&!visits.length&&<li className="panel p-10 text-center muted text-sm">No visitor records found.</li>}
     </ul>
 
     {/* Tablet / desktop: table */}
     <div className="hidden sm:block panel table-wrap"><table><thead><tr><th>Visitor</th><th>Organization</th><th>Host</th><th>Registered</th><th>Status</th><th>Checkout</th><th></th></tr></thead><tbody>
-      {visits.map(v=><tr key={v.id}><td className="font-medium">{v.full_name}</td><td>{v.organization}</td><td>{v.host_name}</td><td>{new Date(v.created_at).toLocaleString()}</td><td><StatusBadge status={v.status}/></td><td>{v.checkout_at?new Date(v.checkout_at).toLocaleString():'—'}</td><td><button className="btn btn-secondary !p-2" onClick={()=>setSelected(v)} aria-label={`View details for ${v.full_name}`}><Eye size={16}/></button></td></tr>)}
-      {!visits.length&&<tr><td colSpan="7" className="text-center muted py-10">No visitor records found.</td></tr>}
+      {loading?<SkeletonRows cols={7} rows={6}/>:visits.map(v=><tr key={v.id}><td className="font-medium">{v.full_name}</td><td>{v.organization}</td><td>{v.host_name}</td><td>{new Date(v.created_at).toLocaleString()}</td><td><StatusBadge status={v.status}/></td><td>{v.checkout_at?new Date(v.checkout_at).toLocaleString():'—'}</td><td><button className="btn btn-secondary !p-2" onClick={()=>setSelected(v)} aria-label={`View details for ${v.full_name}`}><Eye size={16}/></button></td></tr>)}
+      {!loading&&!visits.length&&<tr><td colSpan="7" className="text-center muted py-10">No visitor records found.</td></tr>}
     </tbody></table></div>
 
     {selected&&<div className="modal-backdrop" onClick={()=>setSelected(null)}><div className="modal-card" role="dialog" aria-modal="true" aria-label="Visitor details" onClick={e=>e.stopPropagation()}><div className="flex justify-between items-start"><div><h2 className="text-xl font-bold">Visitor details</h2><p className="muted text-sm">{selected.full_name}</p></div><button onClick={()=>setSelected(null)} aria-label="Close" className="p-1 rounded-lg hover:bg-slate-100"><X/></button></div><div className="grid md:grid-cols-2 gap-5 mt-5">{selected.photoUrl&&<img src={selected.photoUrl} alt={selected.full_name} className="w-full rounded-xl object-cover max-h-72"/>}<div className="space-y-3 text-sm break-words min-w-0"><p><b>Mobile:</b> {selected.mobile_number}</p><p><b>Organization:</b> {selected.organization}</p><p><b>Host:</b> {selected.host_name}</p><p><b>Purpose:</b> {selected.purpose}</p><p><b>Registered:</b> {new Date(selected.created_at).toLocaleString()}</p><p><b>Decision:</b> {selected.decision_at?new Date(selected.decision_at).toLocaleString():'—'}</p><p><b>Checkout:</b> {selected.checkout_at?new Date(selected.checkout_at).toLocaleString():'—'}</p><StatusBadge status={selected.status}/></div></div>{selected.status==='PENDING'&&<div className="flex gap-3 mt-6"><button disabled={busy} onClick={()=>decide('approve')} className="btn btn-primary flex-1"><Check size={16}/> Approve</button><button disabled={busy} onClick={()=>decide('reject')} className="btn btn-danger flex-1"><X size={16}/> Reject</button></div>}</div></div>}
