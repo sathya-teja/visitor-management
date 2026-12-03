@@ -19,7 +19,7 @@ export default function NotificationBell() {
   const go = path => { setOpen(false); nav(path); };
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="sm:relative" ref={ref}>
       <button onClick={() => setOpen(o => !o)} aria-label={`Notifications, ${unreadCount} unread`} aria-expanded={open}
         className="relative p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600">
         <Bell size={18} />

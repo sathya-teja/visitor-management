@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs'; import { supabase,env } from '../config/supabase.js'; import { adminSchema } from '../validators/schemas.js'; import { asyncHandler,AppError } from '../utils/errors.js'; import { audit } from '../services/auditService.js';
-export const listVisits=asyncHandler(async(req,res)=>{ let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); if(req.query.status) q=q.eq('status',req.query.status); if(req.query.search){const term=String(req.query.search).replace(/[(),]/g,' ').slice(0,80);q=q.or(`full_name.ilike.%${term}%,organization.ilike.%${term}%,host_name.ilike.%${term}%`);} const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...v,photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
-
+import { applyVisitFilters } from '../services/visitFilters.js';
+export const listVisits=asyncHandler(async(req,res)=>{ let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); q=applyVisitFilters(q,req.query); const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...v,photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
 export const decideVisit = asyncHandler(async (req, res) => {
   // Convert frontend action into database status
   const decisionMap = {
@@ -58,3 +58,4 @@ export const notifications=asyncHandler(async(_req,res)=>{
   if(list.error)throw list.error; if(count.error)throw count.error;
   res.json({items:list.data,pendingCount:count.count||0});
 });
+
