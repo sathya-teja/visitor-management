@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
-import {useParams,Link,useLocation} from 'react-router-dom';
+import {useParams,useLocation} from 'react-router-dom';
 import {CheckCircle2,Clock3,ShieldCheck,LogOut} from 'lucide-react';
 import api,{messageOf} from '../services/api';
 import StatusBadge from '../components/StatusBadge';
@@ -51,7 +51,6 @@ export default function Status(){
       </>}
 
       {!visit&&!error&&<p className="muted text-sm mt-5">Loading your request…</p>}
-      <div className="mt-7"><Link to="/register" className="text-sm text-blue-700 underline">Visitor registration</Link></div>
     </div>
   </div>;
 }

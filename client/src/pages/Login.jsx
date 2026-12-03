@@ -3,6 +3,7 @@ import {Link,useNavigate} from 'react-router-dom';
 import {AlertCircle,Bell,ClipboardCheck,Eye,EyeOff,FileSpreadsheet,Loader2,Lock,LogIn,Mail,ShieldCheck} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {messageOf} from '../services/api';
+import PublicHeader from '../components/PublicHeader';
 
 const FEATURES=[
   [ClipboardCheck,'Review and approve visitor requests in one place'],
@@ -42,9 +43,9 @@ export default function Login(){
       <p className="relative text-xs text-slate-500">Authorized personnel only. Activity is recorded in the audit log.</p>
     </aside>
 
-    <main className="flex items-center justify-center p-4 sm:p-8 bg-gradient-to-b from-blue-50 to-slate-50">
+    <main className="relative flex items-center justify-center p-4 sm:p-8 pt-20 bg-gradient-to-b from-blue-50 to-slate-50">
+      <PublicHeader overlay/>
       <div className="w-full max-w-md">
-        <div className="lg:hidden flex justify-center mb-6"><Brand/></div>
 
         <form onSubmit={submit} className="panel p-6 sm:p-8">
           <h1 className="text-2xl font-bold">Welcome back</h1>

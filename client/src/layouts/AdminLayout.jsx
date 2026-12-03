@@ -1,14 +1,14 @@
 import {useEffect,useState} from 'react';
 import {NavLink,Outlet,useLocation,useNavigate} from 'react-router-dom';
-import {ClipboardList,LayoutDashboard,ScrollText,Users,LogOut,ShieldCheck,Menu,X} from 'lucide-react';
+import {ClipboardList,LayoutDashboard,QrCode,ScrollText,Users,LogOut,ShieldCheck,Menu,X} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import NotificationBell from '../components/NotificationBell';
 
-const TITLES={'/admin':'Overview','/admin/visits':'Visitor history','/admin/logs':'Audit logs','/admin/accounts':'Admin accounts'};
+const TITLES={'/admin':'Overview','/admin/visits':'Visitor history','/admin/logs':'Audit logs','/admin/qr':'Entrance QR','/admin/accounts':'Admin accounts'};
 
 export default function AdminLayout(){
   const {user,logout}=useAuth(),navigate=useNavigate(),{pathname}=useLocation(),[open,setOpen]=useState(false);
-  const links=[['/admin',LayoutDashboard,'Overview'],['/admin/visits',ClipboardList,'Visitor history'],['/admin/logs',ScrollText,'Audit logs'],...(user?.role==='SUPER_ADMIN'?[['/admin/accounts',Users,'Admin accounts']]:[])];
+  const links=[['/admin',LayoutDashboard,'Overview'],['/admin/visits',ClipboardList,'Visitor history'],['/admin/logs',ScrollText,'Audit logs'],['/admin/qr',QrCode,'Entrance QR'],...(user?.role==='SUPER_ADMIN'?[['/admin/accounts',Users,'Admin accounts']]:[])];
   useEffect(()=>{setOpen(false);},[pathname]);
 
   return <div className="min-h-screen flex">

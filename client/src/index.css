@@ -72,6 +72,23 @@ tbody tr:hover td{background:#fafbff}
   .responsive-table td[data-label]::before{content:attr(data-label);flex-shrink:0;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#778197;text-align:left}
   .responsive-table tbody tr:hover td{background:transparent}
 }
+/* ---------- Entrance QR poster (print only) ---------- */
+.print-poster{display:none}
+@media print{
+  @page{size:A4;margin:0}
+  #root{display:none!important}
+  html,body{background:#fff!important}
+  .print-poster{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;width:210mm;height:297mm;padding:18mm;color:#0b1220;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .poster-brand{display:flex;align-items:center;gap:12px;font-size:28pt;font-weight:800}
+  .poster-brand span{color:#3157d5}
+  .poster-org{font-size:18pt;margin-top:6mm;color:#475569}
+  .poster-title{font-size:34pt;font-weight:800;line-height:1.1;margin:12mm 0 10mm}
+  .poster-qr svg{width:120mm;height:120mm}
+  .poster-steps{margin:12mm 0 0;padding:0;list-style:none;counter-reset:s;font-size:15pt;color:#334155;text-align:left}
+  .poster-steps li{counter-increment:s;margin:3mm 0}
+  .poster-steps li::before{content:counter(s);display:inline-block;width:9mm;height:9mm;line-height:9mm;margin-right:4mm;border-radius:50%;background:#3157d5;color:#fff;text-align:center;font-weight:700}
+  .poster-url{margin-top:12mm;font-size:11pt;color:#64748b;word-break:break-all}
+}
 .auth-bg{background:radial-gradient(1200px 500px at 50% -10%,#e3eaff 0%,transparent 60%),#f5f7fb}
 @media (max-width:639px){.notif-panel{left:12px;right:12px;width:auto;max-width:none;top:calc(100% + 8px)}}
 @media (max-width:767px){.sidebar{max-width:85vw}}

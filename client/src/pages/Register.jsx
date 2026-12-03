@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Link,useNavigate} from 'react-router-dom';
+import {useNavigate} from 'react-router-dom';
 import {AlertCircle,Building2,Check,Loader2,Phone,Send,ShieldCheck,User,UserRound} from 'lucide-react';
 import CameraCapture from '../components/CameraCapture';
 import api,{messageOf} from '../services/api';
@@ -93,7 +93,7 @@ export default function Register(){
         </div>
       </form>
 
-      <p className="text-center text-xs muted mt-6">Secure visitor registration · <Link to="/login" className="underline hover:text-slate-700">Staff sign in</Link></p>
+      <p className="text-center text-xs muted mt-6">Secure visitor registration</p>
     </div>
   </div>;
 }
