@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {useNavigate} from 'react-router-dom';
+import {Link,useNavigate} from 'react-router-dom';
 import {AlertCircle,Building2,Check,Loader2,Phone,Send,ShieldCheck,User,UserRound} from 'lucide-react';
 import CameraCapture from '../components/CameraCapture';
 import {FieldError} from '../layouts/ui';
@@ -123,7 +123,10 @@ export default function Register(){
         </div>
       </form>
 
-      <p className="text-center text-xs muted mt-6">Secure visitor registration</p>
+      <p className="text-center text-sm muted mt-6">
+        Staff or administrator? <Link to="/login" className="text-blue-700 font-medium underline hover:text-blue-800">Admin sign in</Link>
+      </p>
+      <p className="text-center text-xs muted mt-2">Secure visitor registration</p>
     </div>
   </div>;
 }
