@@ -1,9 +1,9 @@
-
 import { supabase, env } from '../config/supabase.js';
 import { visitorSchema } from '../validators/schemas.js';
 import { asyncHandler, AppError } from '../utils/errors.js';
 import { newToken, hashToken } from '../utils/tokens.js';
 import { audit } from '../services/auditService.js';
+import { notifyAdminsOfNewVisit } from '../services/visitNotifier.js';
 
 // Allowed photograph formats
 const ALLOWED_IMAGE_TYPES = {
@@ -73,7 +73,7 @@ export const register = asyncHandler(async (req, res) => {
       status: 'PENDING',
       tracking_token_hash: hashToken(token)
     })
-    .select('id, created_at, status')
+    .select('id, created_at, status, full_name, organization, host_name, purpose')
     .single();
 
   // Remove uploaded photograph if database insertion fails
@@ -102,6 +102,10 @@ export const register = asyncHandler(async (req, res) => {
     status: data.status,
     registeredAt: data.created_at
   });
+
+  // Email active admins after responding so the visitor never waits on it.
+  // Fire-and-forget: notifyAdminsOfNewVisit never throws.
+  notifyAdminsOfNewVisit(data);
 
 });
 
