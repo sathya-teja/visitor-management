@@ -18,8 +18,8 @@ export function Alert({ type = 'error', children, onRetry, className = '' }) {
   );
 }
 
-export function FieldError({ children }) {
-  return children ? <p className="field-error" role="alert">{children}</p> : null;
+export function FieldError({ children, id }) {
+  return children ? <p id={id} className="field-error" role="alert">{children}</p> : null;
 }
 
 // Placeholder cards that mirror the phone layout of the visitor list.

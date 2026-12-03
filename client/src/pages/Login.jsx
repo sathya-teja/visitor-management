@@ -3,7 +3,9 @@ import {Link,useNavigate} from 'react-router-dom';
 import {AlertCircle,Bell,ClipboardCheck,Eye,EyeOff,FileSpreadsheet,Loader2,Lock,LogIn,Mail,ShieldCheck} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {messageOf} from '../services/api';
-import PublicHeader from '../components/PublicHeader';
+// import PublicHeader from '../components/PublicHeader';
+import {FieldError} from '../layouts/ui';
+import {validateLogin} from '../utils/validation';
 
 const FEATURES=[
   [ClipboardCheck,'Review and approve visitor requests in one place'],
@@ -20,13 +22,18 @@ export default function Login(){
   const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[show,setShow]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [expired]=useState(()=>{try{return sessionStorage.getItem('vms_expired')==='1';}catch{return false;}});
   const {login}=useAuth(),nav=useNavigate();
+  const [fe,setFe]=useState({});
 
   const submit=async e=>{
-    e.preventDefault();setBusy(true);setError('');
-    try{await login({email:email.trim(),password});nav('/admin');}
-    catch(err){setError(messageOf(err));}
-    finally{setBusy(false);}
-  };
+  e.preventDefault();setError('');
+  const found=validateLogin({email,password});setFe(found);
+  const first=Object.keys(found)[0];
+  if(first){document.getElementById(`login-${first}`)?.focus();return;}
+  setBusy(true);
+  try{await login({email:email.trim().toLowerCase(),password});nav('/admin');}
+  catch(err){const f=err.response?.data?.errors;if(f&&typeof f==='object')setFe(f);setError(messageOf(err));}
+  finally{setBusy(false);}
+};
 
   return <div className="min-h-screen grid lg:grid-cols-2">
     <aside className="hidden lg:flex flex-col justify-between bg-slate-950 text-white p-12 relative overflow-hidden">
@@ -44,10 +51,10 @@ export default function Login(){
     </aside>
 
     <main className="relative flex items-center justify-center p-4 sm:p-8 pt-20 bg-gradient-to-b from-blue-50 to-slate-50">
-      <PublicHeader overlay/>
+      {/* <PublicHeader overlay/> */}
       <div className="w-full max-w-md">
 
-        <form onSubmit={submit} className="panel p-6 sm:p-8">
+        <form onSubmit={submit} noValidate className="panel p-6 sm:p-8">
           <h1 className="text-2xl font-bold">Welcome back</h1>
           <p className="muted text-sm mt-1 mb-6">Sign in to the visitor management dashboard.</p>
 
@@ -56,14 +63,18 @@ export default function Login(){
           <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">Email</label>
           <div className="relative mt-1.5">
             <Mail size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
-            <input id="login-email" required type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} className="field block" style={{paddingLeft:40}}/>
-          </div>
+<input id="login-email" required type="email" autoComplete="username" maxLength={255} value={email}
+  onChange={e=>{setEmail(e.target.value);setFe(x=>({...x,email:''}));}}
+  aria-invalid={!!fe.email} aria-describedby={fe.email?'login-email-err':undefined}
+  className={`field block ${fe.email?'!border-red-400':''}`} style={{paddingLeft:40}}/><FieldError id="login-email-err">{fe.email}</FieldError>          </div>
 
           <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mt-4">Password</label>
           <div className="relative mt-1.5">
             <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
-            <input id="login-password" required type={show?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} className="field block" style={{paddingLeft:40,paddingRight:46}}/>
-            <button type="button" onClick={()=>setShow(s=>!s)} aria-label={show?'Hide password':'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+<input id="login-password" required type={show?'text':'password'} autoComplete="current-password" maxLength={200} value={password}
+  onChange={e=>{setPassword(e.target.value);setFe(x=>({...x,password:''}));}}
+  aria-invalid={!!fe.password} aria-describedby={fe.password?'login-password-err':undefined}
+  className={`field block ${fe.password?'!border-red-400':''}`} style={{paddingLeft:40,paddingRight:46}}/>    <FieldError id="login-password-err">{fe.password}</FieldError>        <button type="button" onClick={()=>setShow(s=>!s)} aria-label={show?'Hide password':'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
               {show?<EyeOff size={18}/>:<Eye size={18}/>}
             </button>
           </div>

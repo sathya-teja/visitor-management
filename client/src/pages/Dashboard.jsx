@@ -40,50 +40,50 @@ export default function Dashboard(){
   const waiting=items.slice(0,5);
 
   return <>
-    <div className="flex flex-wrap items-start justify-between gap-3 mb-6 sm:mb-7">
-      <div>
-        <p className="text-sm muted">{today()}</p>
-        <h1 className="text-2xl sm:text-3xl font-bold mt-1">{greeting()}{user?.name?`, ${user.name.split(' ')[0]}`:''}</h1>
-        <p className="muted mt-1">Here is what is happening with visitors.</p>
+    <div className="flex flex-wrap items-start justify-between gap-3 mb-5 sm:mb-7">
+      <div className="min-w-0">
+        <p className="text-xs sm:text-sm muted">{today()}</p>
+        <h1 className="text-xl sm:text-3xl font-bold mt-1 break-words">{greeting()}{user?.name?`, ${user.name.split(' ')[0]}`:''}</h1>
+        <p className="muted text-sm mt-1">Here is what is happening with visitors.</p>
       </div>
       {connectionError
-        ?<span className="inline-flex items-center gap-2 text-xs font-medium rounded-full px-3 py-1.5 bg-amber-50 text-amber-800"><WifiOff size={14}/> Reconnecting…</span>
-        :<span className="inline-flex items-center gap-2 text-xs font-medium rounded-full px-3 py-1.5 bg-emerald-50 text-emerald-700"><span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/> Live updates</span>}
+        ?<span className="inline-flex items-center gap-2 text-xs font-medium rounded-full px-3 py-1.5 bg-amber-50 text-amber-800 shrink-0"><WifiOff size={14}/> Reconnecting…</span>
+        :<span className="inline-flex items-center gap-2 text-xs font-medium rounded-full px-3 py-1.5 bg-emerald-50 text-emerald-700 shrink-0"><span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"/> Live updates</span>}
     </div>
 
     {error&&<Alert className="mb-4" onRetry={()=>load()}>{error}</Alert>}
 
-    <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-      {cards.map(({label,value,Icon,tone,hint,to,alert})=><Link key={label} to={to} className={`group panel block p-4 sm:p-5 transition hover:-translate-y-0.5 hover:shadow-md ${alert?'ring-2 ring-amber-300':''}`}>
+    <div className="grid grid-cols-1 min-[380px]:grid-cols-2 lg:grid-cols-4 gap-3 lg:max-w-4xl">
+      {cards.map(({label,value,Icon,tone,hint,to,alert})=><Link key={label} to={to} className={`group panel block p-3.5 sm:p-4 min-w-0 transition hover:-translate-y-0.5 hover:shadow-md ${alert?'ring-2 ring-amber-300':''}`}>
         <div className="flex justify-between items-start gap-2">
-          <div className={`p-2.5 rounded-xl shrink-0 ${tone}`}><Icon size={20}/></div>
-          <ChevronRight size={16} className="text-slate-300 group-hover:text-slate-500 transition-colors"/>
+          <div className={`p-2 rounded-xl shrink-0 ${tone}`}><Icon size={17}/></div>
+          <ChevronRight size={15} className="text-slate-300 group-hover:text-slate-500 transition-colors shrink-0"/>
         </div>
-        {stats?<p className="text-3xl sm:text-4xl font-bold mt-4 tabular-nums">{value??0}</p>:<div className="skeleton h-9 w-16 mt-4"/>}
-        <p className="text-sm font-medium mt-1">{label}</p>
-        <p className="text-xs muted mt-0.5">{hint}</p>
+        {stats?<p className="text-2xl sm:text-3xl font-bold mt-3 tabular-nums">{value??0}</p>:<div className="skeleton h-8 w-14 mt-3"/>}
+        <p className="text-xs sm:text-sm font-medium mt-1 truncate">{label}</p>
+        <p className="text-[11px] sm:text-xs muted mt-0.5 truncate">{hint}</p>
       </Link>)}
     </div>
 
-    <div className="grid lg:grid-cols-3 gap-4 mt-6">
-      <section className="panel lg:col-span-2 overflow-hidden">
-        <div className="flex items-center justify-between gap-3 px-5 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2.5">
-            <h2 className="font-semibold text-lg">Waiting for review</h2>
-            {pendingCount>0&&<span className="min-w-6 h-6 px-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold grid place-items-center">{pendingCount}</span>}
+    <div className="grid lg:grid-cols-3 gap-4 mt-5 sm:mt-6">
+      <section className="panel lg:col-span-2 overflow-hidden min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 sm:px-5 sm:py-4 border-b border-slate-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <h2 className="font-semibold text-base sm:text-lg truncate">Waiting for review</h2>
+            {pendingCount>0&&<span className="min-w-6 h-6 px-1.5 rounded-full bg-amber-100 text-amber-800 text-xs font-bold grid place-items-center shrink-0">{pendingCount}</span>}
           </div>
-          <Link to="/admin/visits?status=PENDING" className="text-sm font-semibold text-blue-700 inline-flex items-center gap-1 hover:underline">View all <ArrowRight size={14}/></Link>
+          <Link to="/admin/visits?status=PENDING" className="text-xs sm:text-sm font-semibold text-blue-700 inline-flex items-center gap-1 hover:underline shrink-0">View all <ArrowRight size={14}/></Link>
         </div>
 
-        {!stats&&<ul className="divide-y divide-slate-100" aria-hidden="true">{[0,1,2].map(i=><li key={i} className="px-5 py-4 flex items-center gap-3"><div className="skeleton w-10 h-10 rounded-full shrink-0"/><div className="flex-1 space-y-2"><div className="skeleton h-4 w-1/3"/><div className="skeleton h-3 w-1/2"/></div><div className="skeleton h-3 w-12"/></li>)}</ul>}
+        {!stats&&<ul className="divide-y divide-slate-100" aria-hidden="true">{[0,1,2].map(i=><li key={i} className="px-4 py-3.5 sm:px-5 sm:py-4 flex items-center gap-3"><div className="skeleton w-10 h-10 rounded-full shrink-0"/><div className="flex-1 space-y-2"><div className="skeleton h-4 w-1/3"/><div className="skeleton h-3 w-1/2"/></div><div className="skeleton h-3 w-12"/></li>)}</ul>}
 
         {stats&&waiting.length>0&&<ul className="divide-y divide-slate-100">
           {waiting.map(i=><li key={i.id}>
-            <Link to={`/admin/visits?open=${i.id}`} className="flex items-center gap-3 px-5 py-3.5 hover:bg-slate-50 transition-colors">
-              <div className="avatar !w-10 !h-10 shrink-0">{i.full_name?.[0]?.toUpperCase()||'?'}</div>
+            <Link to={`/admin/visits?open=${i.id}`} className="flex items-center gap-3 px-4 py-3 sm:px-5 sm:py-3.5 hover:bg-slate-50 transition-colors">
+              <div className="avatar !w-9 !h-9 sm:!w-10 sm:!h-10 shrink-0">{i.full_name?.[0]?.toUpperCase()||'?'}</div>
               <div className="min-w-0 flex-1">
-                <p className="font-medium truncate">{i.full_name}</p>
-                <p className="text-sm muted truncate">{i.organization} · to meet {i.host_name}</p>
+                <p className="text-sm sm:text-base font-medium truncate">{i.full_name}</p>
+                <p className="text-xs sm:text-sm muted truncate">{i.organization} · to meet {i.host_name}</p>
               </div>
               <span className="text-xs text-slate-400 shrink-0">{timeAgo(i.created_at)}</span>
               <ChevronRight size={16} className="text-slate-300 shrink-0"/>
@@ -91,7 +91,7 @@ export default function Dashboard(){
           </li>)}
         </ul>}
 
-        {stats&&!waiting.length&&<div className="px-5 py-12 text-center">
+        {stats&&!waiting.length&&<div className="px-4 py-10 sm:px-5 sm:py-12 text-center">
           <div className="inline-flex p-3 rounded-2xl bg-emerald-50 text-emerald-600"><CheckCircle2 size={26}/></div>
           <p className="font-semibold mt-3">You are all caught up</p>
           <p className="muted text-sm mt-1">No visitor requests are waiting for review.</p>
@@ -100,12 +100,12 @@ export default function Dashboard(){
         {stats&&pendingCount>waiting.length&&<Link to="/admin/visits?status=PENDING" className="block text-center text-sm font-semibold text-blue-700 py-3 border-t border-slate-100 hover:bg-slate-50">+ {pendingCount-waiting.length} more waiting</Link>}
       </section>
 
-      <section className="panel p-5 flex flex-col">
-        <h2 className="font-semibold text-lg mb-3">Quick actions</h2>
+      <section className="panel p-4 sm:p-5 flex flex-col min-w-0">
+        <h2 className="font-semibold text-base sm:text-lg mb-3">Quick actions</h2>
         <nav className="space-y-1.5 mb-5" aria-label="Quick actions">
           {ACTIONS.map(([to,Icon,title,desc])=><Link key={to} to={to} className="flex items-center gap-3 rounded-xl p-2.5 -mx-1 hover:bg-slate-50 transition-colors">
             <span className="p-2.5 rounded-xl bg-blue-50 text-blue-700 shrink-0"><Icon size={18}/></span>
-            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{title}</span><span className="block text-xs muted">{desc}</span></span>
+            <span className="min-w-0 flex-1"><span className="block text-sm font-semibold truncate">{title}</span><span className="block text-xs muted truncate">{desc}</span></span>
             <ChevronRight size={16} className="text-slate-300 shrink-0"/>
           </Link>)}
         </nav>

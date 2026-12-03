@@ -1,10 +1,10 @@
 import {useEffect,useState} from 'react';
-import {NavLink,Outlet,useLocation,useNavigate} from 'react-router-dom';
+import {Link,NavLink,Outlet,useLocation,useNavigate} from 'react-router-dom';
 import {ClipboardList,LayoutDashboard,QrCode,ScrollText,Users,LogOut,ShieldCheck,Menu,X} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import NotificationBell from '../components/NotificationBell';
 
-const TITLES={'/admin':'Overview','/admin/visits':'Visitor history','/admin/logs':'Audit logs','/admin/qr':'Entrance QR','/admin/accounts':'Admin accounts'};
+const TITLES={'/admin':'Overview','/admin/visits':'Visitor history','/admin/logs':'Audit logs','/admin/qr':'Entrance QR','/admin/accounts':'Admin accounts','/admin/profile':'Profile'};
 
 export default function AdminLayout(){
   const {user,logout}=useAuth(),navigate=useNavigate(),{pathname}=useLocation(),[open,setOpen]=useState(false);
@@ -37,10 +37,12 @@ export default function AdminLayout(){
           <button className="md:hidden p-2 -ml-2 rounded-lg hover:bg-slate-100" onClick={()=>setOpen(true)} aria-label="Open menu"><Menu size={22}/></button>
           <h2 className="font-semibold truncate">{TITLES[pathname]||'VisitorDesk'}</h2>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 sm:gap-3">
           <NotificationBell/>
-          <div className="hidden sm:block text-sm text-slate-600 max-w-[160px] truncate">{user?.name}</div>
-          <div className="avatar" aria-hidden="true">{user?.name?.[0]?.toUpperCase()||'A'}</div>
+          <Link to="/admin/profile" aria-label="View profile" title="View profile" className="flex items-center gap-2.5 rounded-xl px-2 py-1 -mr-1 hover:bg-slate-100 transition-colors">
+            <div className="hidden sm:block text-sm font-medium text-slate-700 max-w-[160px] truncate">{user?.name}</div>
+            <div className="avatar" aria-hidden="true">{user?.name?.[0]?.toUpperCase()||'A'}</div>
+          </Link>
         </div>
       </header>
       <div className="p-4 sm:p-5 md:p-8 max-w-7xl mx-auto"><Outlet/></div>

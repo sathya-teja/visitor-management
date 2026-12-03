@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs'; import { supabase,env } from '../config/supabase.js'; import { adminSchema } from '../validators/schemas.js'; import { asyncHandler,AppError } from '../utils/errors.js'; import { audit } from '../services/auditService.js';
+import bcrypt from 'bcryptjs'; import { supabase,env } from '../config/supabase.js'; import { adminSchema, parse } from '../validators/schemas.js'; import { asyncHandler,AppError } from '../utils/errors.js'; import { audit } from '../services/auditService.js';
 import { applyVisitFilters } from '../services/visitFilters.js';
 export const listVisits=asyncHandler(async(req,res)=>{ let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); q=applyVisitFilters(q,req.query); const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...v,photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
 export const decideVisit = asyncHandler(async (req, res) => {
@@ -46,8 +46,34 @@ export const decideVisit = asyncHandler(async (req, res) => {
 });
 export const stats=asyncHandler(async(_req,res)=>{ const today=new Date(); today.setHours(0,0,0,0); const [todayQ,pendingQ,approvedQ,rejectedQ]=await Promise.all([supabase.from('visits').select('id',{count:'exact',head:true}).gte('created_at',today.toISOString()),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING'),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','APPROVED'),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','REJECTED')]); for(const q of [todayQ,pendingQ,approvedQ,rejectedQ]) if(q.error) throw q.error; res.json({totalToday:todayQ.count||0,pending:pendingQ.count||0,approved:approvedQ.count||0,rejected:rejectedQ.count||0}); });
 export const admins=asyncHandler(async(_req,res)=>{const {data,error}=await supabase.from('admin_users').select('id,name,email,role,is_active,created_at').order('created_at',{ascending:false});if(error)throw error;res.json({admins:data});});
-export const createAdmin=asyncHandler(async(req,res)=>{const p=adminSchema.safeParse(req.body);if(!p.success)throw new AppError(p.error.issues[0].message);const {name,email,password}=p.data;const {data,error}=await supabase.from('admin_users').insert({name,email:email.toLowerCase(),password_hash:await bcrypt.hash(password,12),role:'ADMIN',is_active:true}).select('id,name,email,role,is_active').single();if(error)throw new AppError(error.code==='23505'?'An account with this email already exists':'Unable to create admin');await audit({actorId:req.user.id,action:'ADMIN_CREATED',metadata:{adminId:data.id}});res.status(201).json({admin:data});});
-export const toggleAdmin=asyncHandler(async(req,res)=>{if(req.params.id===req.user.id)throw new AppError('You cannot change your own account status');const {data,error}=await supabase.from('admin_users').update({is_active:req.body.isActive===true}).eq('id',req.params.id).eq('role','ADMIN').select('id,name,email,role,is_active').single();if(error||!data)throw new AppError('Admin account not found',404);await audit({actorId:req.user.id,action:data.is_active?'ADMIN_ACTIVATED':'ADMIN_DEACTIVATED',metadata:{adminId:data.id}});res.json({admin:data});});
+// export const createAdmin=asyncHandler(async(req,res)=>{const p=adminSchema.safeParse(req.body);if(!p.success)throw new AppError(p.error.issues[0].message);const {name,email,password}=p.data;const {data,error}=await supabase.from('admin_users').insert({name,email:email.toLowerCase(),password_hash:await bcrypt.hash(password,12),role:'ADMIN',is_active:true}).select('id,name,email,role,is_active').single();if(error)throw new AppError(error.code==='23505'?'An account with this email already exists':'Unable to create admin');await audit({actorId:req.user.id,action:'ADMIN_CREATED',metadata:{adminId:data.id}});res.status(201).json({admin:data});});
+// export const toggleAdmin=asyncHandler(async(req,res)=>{if(req.params.id===req.user.id)throw new AppError('You cannot change your own account status');const {data,error}=await supabase.from('admin_users').update({is_active:req.body.isActive===true}).eq('id',req.params.id).eq('role','ADMIN').select('id,name,email,role,is_active').single();if(error||!data)throw new AppError('Admin account not found',404);await audit({actorId:req.user.id,action:data.is_active?'ADMIN_ACTIVATED':'ADMIN_DEACTIVATED',metadata:{adminId:data.id}});res.json({admin:data});});
+export const createAdmin = asyncHandler(async (req, res) => {
+  const { name, email, password } = parse(adminSchema, req.body);
+  if (email === process.env.SUPER_ADMIN_EMAIL.toLowerCase()) {
+    throw new AppError('This email is reserved for the Super Admin', 409, { email: 'This email is reserved for the Super Admin.' });
+  }
+  const { data, error } = await supabase.from('admin_users')
+    .insert({ name, email, password_hash: await bcrypt.hash(password, 12), role: 'ADMIN', is_active: true })
+    .select('id,name,email,role,is_active').single();
+  if (error) {
+    if (error.code === '23505') throw new AppError('An account with this email already exists', 409, { email: 'An account with this email already exists.' });
+    throw new AppError('Unable to create admin', 500);
+  }
+  await audit({ actorId: req.user.id, action: 'ADMIN_CREATED', metadata: { adminId: data.id } });
+  res.status(201).json({ admin: data });
+});
+
+export const toggleAdmin = asyncHandler(async (req, res) => {
+  if (typeof req.body?.isActive !== 'boolean') throw new AppError('isActive must be true or false', 400);
+  if (req.params.id === req.user.id) throw new AppError('You cannot change your own account status');
+  const { data, error } = await supabase.from('admin_users')
+    .update({ is_active: req.body.isActive }).eq('id', req.params.id).eq('role', 'ADMIN')
+    .select('id,name,email,role,is_active').single();
+  if (error || !data) throw new AppError('Admin account not found', 404);
+  await audit({ actorId: req.user.id, action: data.is_active ? 'ADMIN_ACTIVATED' : 'ADMIN_DEACTIVATED', metadata: { adminId: data.id } });
+  res.json({ admin: data });
+});
 export const logs=asyncHandler(async(_req,res)=>{const {data,error}=await supabase.from('audit_logs').select('id,actor_id,visit_id,action,metadata,created_at,admin_users(name,email),visits(full_name)').order('created_at',{ascending:false}).limit(300);if(error)throw error;res.json({logs:data});});
 
 export const notifications=asyncHandler(async(_req,res)=>{

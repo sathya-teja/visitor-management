@@ -1,8 +1,10 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {useNavigate} from 'react-router-dom';
 import {AlertCircle,Building2,Check,Loader2,Phone,Send,ShieldCheck,User,UserRound} from 'lucide-react';
 import CameraCapture from '../components/CameraCapture';
+import {FieldError} from '../layouts/ui';
 import api,{messageOf} from '../services/api';
+import {visitorRules,validateVisitor,cleanVisitor} from '../utils/validation';
 
 const FIELDS=[
   {name:'fullName',label:'Full name',type:'text',Icon:User,max:100,auto:'name'},
@@ -10,9 +12,8 @@ const FIELDS=[
   {name:'organization',label:'Organization',type:'text',Icon:Building2,max:120,auto:'organization'},
   {name:'hostName',label:'Person you are visiting',type:'text',Icon:UserRound,max:100,auto:'off'}
 ];
-const MIN={fullName:2,organization:2,hostName:2,purpose:3};
-const NAMES={fullName:'full name',organization:'organization',hostName:'host name',purpose:'purpose of visit'};
-const MOBILE=/^\+?[0-9 ()-]{7,20}$/;
+const BLANK={fullName:'',mobileNumber:'',organization:'',purpose:'',hostName:''};
+const bad=e=>e?'!border-red-400':'';
 
 function Step({n,done,label}){
   return <div className="flex items-center gap-2">
@@ -22,24 +23,43 @@ function Step({n,done,label}){
 }
 
 export default function Register(){
-  const [form,setForm]=useState({fullName:'',mobileNumber:'',organization:'',purpose:'',hostName:''}),[photo,setPhoto]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  const nav=useNavigate();
-  const change=e=>setForm({...form,[e.target.name]:e.target.value});
-  const detailsDone=Object.values(form).every(v=>v.trim());
+  const [form,setForm]=useState(BLANK),[photo,setPhoto]=useState(''),[errors,setErrors]=useState({}),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const nav=useNavigate(),photoRef=useRef(null);
+  const detailsDone=Object.keys(visitorRules).every(k=>!visitorRules[k](form[k]));
+
+  const change=e=>{
+    const {name}=e.target;
+    const value=name==='mobileNumber'?e.target.value.replace(/[^\d+ ()-]/g,''):e.target.value; // block letters/symbols in the phone box
+    setForm(f=>({...f,[name]:value}));
+    if(errors[name])setErrors(x=>({...x,[name]:visitorRules[name](value)})); // re-check live once a field has been flagged
+  };
+  const blur=e=>{const {name,value}=e.target;setErrors(x=>({...x,[name]:visitorRules[name](value)}));};
+  const capture=p=>{setPhoto(p);if(p)setErrors(x=>({...x,photo:''}));};
 
   const submit=async e=>{
     e.preventDefault();setError('');
-    for(const [k,min] of Object.entries(MIN)){if(form[k].trim().length<min){setError(`Please enter a valid ${NAMES[k]}.`);return;}}
-    if(!MOBILE.test(form.mobileNumber.trim())){setError('Enter a valid mobile number (digits, spaces, + ( ) - only, 7–20 characters).');return;}
-    if(!photo){setError('Please capture a live photograph.');return;}
+    const found=validateVisitor(form);
+    if(!photo)found.photo='Please capture a live photograph.';
+    setErrors(found);
+    const first=Object.keys(found)[0];
+    if(first){
+      setError('Please fix the highlighted fields and try again.');
+      if(first==='photo')photoRef.current?.scrollIntoView({behavior:'smooth',block:'center'});
+      else document.getElementById(`reg-${first}`)?.focus();
+      return;
+    }
     setBusy(true);
     try{
       const blob=await(await fetch(photo)).blob(),fd=new FormData();
-      Object.entries(form).forEach(([k,v])=>fd.append(k,v));
+      Object.entries(cleanVisitor(form)).forEach(([k,v])=>fd.append(k,v));
       fd.append('photo',blob,'visitor.jpg');
       const {data}=await api.post('/public/visits',fd);
       nav(`/status/${data.trackingToken}`,{state:{newVisit:true}});
-    }catch(err){setError(messageOf(err));}finally{setBusy(false);}
+    }catch(err){
+      const fe=err.response?.data?.errors;
+      if(fe&&typeof fe==='object')setErrors(fe);
+      setError(messageOf(err));
+    }finally{setBusy(false);}
   };
 
   return <div className="min-h-screen bg-gradient-to-b from-blue-50 via-slate-50 to-slate-50 py-6 sm:py-10 px-4">
@@ -58,29 +78,39 @@ export default function Register(){
         </div>
       </div>
 
-      <form onSubmit={submit} className="panel overflow-hidden">
+      <form onSubmit={submit} noValidate className="panel overflow-hidden">
         <div className="grid lg:grid-cols-5">
           <section className="lg:col-span-3 p-5 sm:p-8 space-y-5">
             <div><h2 className="font-semibold text-lg">Your details</h2><p className="muted text-sm mt-0.5">Tell us who you are and who you are visiting.</p></div>
             <div className="grid sm:grid-cols-2 gap-4">
               {FIELDS.map(({name,label,type,Icon,max,auto,mode})=>
-                <label key={name} className="block text-sm font-medium text-slate-700">{label}
+                <div key={name}>
+                  <label htmlFor={`reg-${name}`} className="block text-sm font-medium text-slate-700">{label}</label>
                   <div className="relative mt-1.5">
                     <Icon size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
-                    <input required name={name} type={type} inputMode={mode} autoComplete={auto} value={form[name]} onChange={change} maxLength={max} className="field block" style={{paddingLeft:40}}/>
+                    <input id={`reg-${name}`} required name={name} type={type} inputMode={mode} autoComplete={auto} value={form[name]} onChange={change} onBlur={blur} maxLength={max}
+                      aria-invalid={!!errors[name]} aria-describedby={errors[name]?`reg-${name}-err`:undefined}
+                      className={`field block ${bad(errors[name])}`} style={{paddingLeft:40}}/>
                   </div>
-                </label>)}
+                  <FieldError id={`reg-${name}-err`}>{errors[name]}</FieldError>
+                </div>)}
             </div>
-            <label className="block text-sm font-medium text-slate-700">
-              <span className="flex justify-between items-end">Purpose of visit<span className="text-xs font-normal text-slate-400">{form.purpose.length}/500</span></span>
-              <textarea required name="purpose" value={form.purpose} onChange={change} maxLength={500} placeholder="Briefly describe the reason for your visit" className="field block mt-1.5 min-h-28 resize-y"/>
-            </label>
+            <div>
+              <label htmlFor="reg-purpose" className="block text-sm font-medium text-slate-700">
+                <span className="flex justify-between items-end">Purpose of visit<span className="text-xs font-normal text-slate-400">{form.purpose.length}/500</span></span>
+              </label>
+              <textarea id="reg-purpose" required name="purpose" value={form.purpose} onChange={change} onBlur={blur} maxLength={500} placeholder="Briefly describe the reason for your visit"
+                aria-invalid={!!errors.purpose} aria-describedby={errors.purpose?'reg-purpose-err':undefined}
+                className={`field block mt-1.5 min-h-28 resize-y ${bad(errors.purpose)}`}/>
+              <FieldError id="reg-purpose-err">{errors.purpose}</FieldError>
+            </div>
           </section>
 
-          <section className="lg:col-span-2 p-5 sm:p-8 bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-100">
+          <section ref={photoRef} className="lg:col-span-2 p-5 sm:p-8 bg-slate-50 border-t lg:border-t-0 lg:border-l border-slate-100">
             <h2 className="font-semibold text-lg">Live photograph</h2>
             <p className="muted text-sm mt-0.5">Face the camera in good light so your host can recognise you.</p>
-            <div className="mt-4"><CameraCapture onCapture={setPhoto}/></div>
+            <div className="mt-4"><CameraCapture onCapture={capture}/></div>
+            <FieldError id="reg-photo-err">{errors.photo}</FieldError>
           </section>
         </div>
 

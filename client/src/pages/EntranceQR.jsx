@@ -35,33 +35,35 @@ export default function EntranceQR() {
   };
 
   return <>
-    <h1 className="text-2xl font-bold">Entrance QR code</h1>
-    <p className="muted text-sm mt-1 mb-6">Visitors scan this to open the registration form. If the printed copy is torn or faded, print a new one here. Old copies keep working because the link never changes.</p>
+    <h1 className="text-xl sm:text-2xl font-bold">Entrance QR code</h1>
+    <p className="muted text-sm mt-1 mb-5 sm:mb-6">Visitors scan this to open the registration form. If the printed copy is torn or faded, print a new one here. Old copies keep working because the link never changes.</p>
 
     {unreachable && <Alert type="warning" className="mb-5">
-      This page is open on <b>{host}</b>, which visitors' phones cannot reach. Open the admin panel from your deployed site (or set <code>VITE_PUBLIC_URL</code>) before printing.
+      <span className="break-words">
+        This page is open on <b>{host}</b>, which visitors' phones cannot reach. Open the admin panel from your deployed site (or set <code className="break-all">VITE_PUBLIC_URL</code>) before printing.
+      </span>
     </Alert>}
 
-    <div className="grid lg:grid-cols-5 gap-5">
-      <section className="panel p-5 sm:p-7 lg:col-span-2 flex flex-col items-center text-center">
-        <div className="p-4 bg-white rounded-2xl ring-1 ring-slate-200">
-          <QRCodeSVG value={url} size={240} level="H" marginSize={1} title="Visitor registration QR code" />
+    <div className="grid lg:grid-cols-5 gap-4 sm:gap-5">
+      <section className="panel p-4 sm:p-7 lg:col-span-2 flex flex-col items-center text-center min-w-0">
+        <div className="p-3 sm:p-4 bg-white rounded-2xl ring-1 ring-slate-200 w-full max-w-[264px] flex items-center justify-center">
+          <QRCodeSVG value={url} size={240} level="H" marginSize={1} title="Visitor registration QR code" className="w-full h-auto max-w-[240px]" />
         </div>
-        <p className="text-xs muted mt-4 break-all">{url}</p>
-        <div className="flex gap-2 mt-5 w-full">
-          <button onClick={copy} className="btn btn-secondary flex-1">{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy link</>}</button>
+        <p className="text-xs muted mt-4 break-all max-w-full px-1">{url}</p>
+        <div className="flex gap-2 mt-4 sm:mt-5 w-full">
+          <button type="button" onClick={copy} className="btn btn-secondary flex-1">{copied ? <><Check size={16} /> Copied</> : <><Copy size={16} /> Copy link</>}</button>
         </div>
       </section>
 
-      <section className="panel p-5 sm:p-7 lg:col-span-3">
+      <section className="panel p-4 sm:p-7 lg:col-span-3 min-w-0">
         <h2 className="font-semibold text-lg">Print or save</h2>
         <label className="block text-sm font-medium text-slate-700 mt-4">
           Organization name on the poster
           <input className="field block mt-1.5" value={org} maxLength={80} onChange={e => setOrg(e.target.value)} placeholder="e.g. Acme Industries" />
         </label>
-        <div className="flex flex-col sm:flex-row gap-3 mt-5">
-          <button onClick={() => window.print()} className="btn btn-primary flex-1"><Printer size={16} /> Print poster (A4)</button>
-          <button onClick={download} className="btn btn-secondary flex-1"><Download size={16} /> Download PNG</button>
+        <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 mt-5">
+          <button type="button" onClick={() => window.print()} className="btn btn-primary flex-1"><Printer size={16} /> Print poster (A4)</button>
+          <button type="button" onClick={download} className="btn btn-secondary flex-1"><Download size={16} /> Download PNG</button>
         </div>
         <ul className="text-sm muted mt-5 space-y-1.5 list-disc pl-5">
           <li>Print at least 8 cm wide, in dark ink on white paper.</li>
@@ -72,7 +74,7 @@ export default function EntranceQR() {
     </div>
 
     {/* Hidden high-resolution canvas used for the PNG download */}
-    <div style={{ position: 'absolute', left: -9999, top: 0 }} aria-hidden="true">
+    <div className="fixed -left-[9999px] top-0 pointer-events-none" aria-hidden="true">
       <QRCodeCanvas ref={bigCanvas} value={url} size={1024} level="H" marginSize={4} />
     </div>
 
