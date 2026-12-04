@@ -25,7 +25,7 @@ begin
   end if;
 
   if v.status = 'EXPIRED' then
-    return jsonb_build_object('id', v.id, 'status', v.status);
+    raise exception 'visit has expired';
   end if;
 
   if v.status <> 'PENDING' then
@@ -35,16 +35,8 @@ begin
   if v.created_at <= now() - interval '30 minutes' then
     update visits
     set status = 'EXPIRED'
-    where id = p_visit_id and status = 'PENDING'
-    returning * into v;
-
-    if found then
-      insert into audit_logs (visit_id, action, metadata)
-      values (v.id, 'VISIT_EXPIRED', jsonb_build_object('reason', 'Timed out after 30 minutes'));
-    end if;
-
-    -- Return normally (instead of raising) so the EXPIRED update commits under the row lock.
-    return jsonb_build_object('id', v.id, 'status', 'EXPIRED');
+    where id = p_visit_id and status = 'PENDING';
+    raise exception 'visit has expired';
   end if;
 
   update visits
