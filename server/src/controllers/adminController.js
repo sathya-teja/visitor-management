@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs'; import { supabase,env } from '../config/supabase.js'; import { adminSchema, parse } from '../validators/schemas.js'; import { asyncHandler,AppError } from '../utils/errors.js'; import { audit } from '../services/auditService.js';
 import { applyVisitFilters } from '../services/visitFilters.js';
-export const listVisits=asyncHandler(async(req,res)=>{ let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); q=applyVisitFilters(q,req.query); const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...v,photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
+import { expireStaleVisits, isExpiredPending, normalizeVisitStatus, pendingCutoffIso } from '../services/visitExpiry.js';
+export const listVisits=asyncHandler(async(req,res)=>{ await expireStaleVisits(); let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); q=applyVisitFilters(q,req.query); const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...normalizeVisitStatus(v),photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
 export const decideVisit = asyncHandler(async (req, res) => {
   // Convert frontend action into database status
   const decisionMap = {
@@ -14,6 +15,21 @@ export const decideVisit = asyncHandler(async (req, res) => {
     throw new AppError('Invalid decision', 400);
   }
 
+  const { data: existing, error: lookupError } = await supabase
+    .from('visits')
+    .select('id, status, created_at')
+    .eq('id', req.params.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    throw new AppError('Unable to process this request', 500);
+  }
+
+  if (existing && (existing.status === 'EXPIRED' || isExpiredPending(existing))) {
+    await expireStaleVisits({ force: true });
+    throw new AppError('This visitor request has expired after 30 minutes', 409);
+  }
+
   // Execute atomic database approval/rejection
   const { data, error } = await supabase.rpc('decide_visit', {
     p_visit_id: req.params.id,
@@ -22,7 +38,15 @@ export const decideVisit = asyncHandler(async (req, res) => {
   });
 
   if (error) {
-    if (error.message.toLowerCase().includes('not pending')) {
+    const msg = error.message.toLowerCase();
+    if (msg.includes('expired')) {
+      throw new AppError(
+        'This visitor request has expired after 30 minutes',
+        409
+      );
+    }
+
+    if (msg.includes('not pending')) {
       throw new AppError(
         'This visitor request has already been processed',
         409
@@ -30,6 +54,13 @@ export const decideVisit = asyncHandler(async (req, res) => {
     }
 
     throw new AppError('Unable to process this request', 500);
+  }
+
+  if (data?.status === 'EXPIRED') {
+    throw new AppError(
+      'This visitor request has expired after 30 minutes',
+      409
+    );
   }
 
   // Record administrative action
@@ -44,7 +75,7 @@ export const decideVisit = asyncHandler(async (req, res) => {
     visit: data
   });
 });
-export const stats=asyncHandler(async(_req,res)=>{ const today=new Date(); today.setHours(0,0,0,0); const [todayQ,pendingQ,approvedQ,rejectedQ]=await Promise.all([supabase.from('visits').select('id',{count:'exact',head:true}).gte('created_at',today.toISOString()),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING'),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','APPROVED'),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','REJECTED')]); for(const q of [todayQ,pendingQ,approvedQ,rejectedQ]) if(q.error) throw q.error; res.json({totalToday:todayQ.count||0,pending:pendingQ.count||0,approved:approvedQ.count||0,rejected:rejectedQ.count||0}); });
+export const stats=asyncHandler(async(_req,res)=>{ await expireStaleVisits(); const today=new Date(); today.setHours(0,0,0,0); const cutoff=pendingCutoffIso(); const [todayQ,pendingQ,approvedQ,rejectedQ]=await Promise.all([supabase.from('visits').select('id',{count:'exact',head:true}).gte('created_at',today.toISOString()),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING').gt('created_at',cutoff),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','APPROVED'),supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','REJECTED')]); for(const q of [todayQ,pendingQ,approvedQ,rejectedQ]) if(q.error) throw q.error; res.json({totalToday:todayQ.count||0,pending:pendingQ.count||0,approved:approvedQ.count||0,rejected:rejectedQ.count||0}); });
 export const admins=asyncHandler(async(_req,res)=>{const {data,error}=await supabase.from('admin_users').select('id,name,email,role,is_active,created_at').order('created_at',{ascending:false});if(error)throw error;res.json({admins:data});});
 // export const createAdmin=asyncHandler(async(req,res)=>{const p=adminSchema.safeParse(req.body);if(!p.success)throw new AppError(p.error.issues[0].message);const {name,email,password}=p.data;const {data,error}=await supabase.from('admin_users').insert({name,email:email.toLowerCase(),password_hash:await bcrypt.hash(password,12),role:'ADMIN',is_active:true}).select('id,name,email,role,is_active').single();if(error)throw new AppError(error.code==='23505'?'An account with this email already exists':'Unable to create admin');await audit({actorId:req.user.id,action:'ADMIN_CREATED',metadata:{adminId:data.id}});res.status(201).json({admin:data});});
 // export const toggleAdmin=asyncHandler(async(req,res)=>{if(req.params.id===req.user.id)throw new AppError('You cannot change your own account status');const {data,error}=await supabase.from('admin_users').update({is_active:req.body.isActive===true}).eq('id',req.params.id).eq('role','ADMIN').select('id,name,email,role,is_active').single();if(error||!data)throw new AppError('Admin account not found',404);await audit({actorId:req.user.id,action:data.is_active?'ADMIN_ACTIVATED':'ADMIN_DEACTIVATED',metadata:{adminId:data.id}});res.json({admin:data});});
@@ -77,9 +108,11 @@ export const toggleAdmin = asyncHandler(async (req, res) => {
 export const logs=asyncHandler(async(_req,res)=>{const {data,error}=await supabase.from('audit_logs').select('id,actor_id,visit_id,action,metadata,created_at,admin_users(name,email),visits(full_name)').order('created_at',{ascending:false}).limit(300);if(error)throw error;res.json({logs:data});});
 
 export const notifications=asyncHandler(async(_req,res)=>{
+  await expireStaleVisits();
+  const cutoff=pendingCutoffIso();
   const [list,count]=await Promise.all([
-    supabase.from('visits').select('id,full_name,organization,host_name,created_at').eq('status','PENDING').order('created_at',{ascending:false}).limit(20),
-    supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING')
+    supabase.from('visits').select('id,full_name,organization,host_name,created_at').eq('status','PENDING').gt('created_at',cutoff).order('created_at',{ascending:false}).limit(20),
+    supabase.from('visits').select('id',{count:'exact',head:true}).eq('status','PENDING').gt('created_at',cutoff)
   ]);
   if(list.error)throw list.error; if(count.error)throw count.error;
   res.json({items:list.data,pendingCount:count.count||0});

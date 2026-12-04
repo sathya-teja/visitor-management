@@ -3,6 +3,7 @@ import { supabase } from '../config/supabase.js';
 import { asyncHandler } from '../utils/errors.js';
 import { audit } from '../services/auditService.js';
 import { applyVisitFilters } from '../services/visitFilters.js';
+import { expireStaleVisits, normalizeVisitStatus } from '../services/visitExpiry.js';
 
 const PAGE = 1000, MAX_ROWS = 10000;
 const COLUMNS = [
@@ -16,6 +17,7 @@ const csvSafe = v => { const s = v == null ? '' : String(v); return /^[=+\-@\t\r
 const csvCell = v => `"${csvSafe(v).replace(/"/g, '""')}"`;
 
 export const exportVisits = asyncHandler(async (req, res) => {
+  await expireStaleVisits();
   const format = req.query.format === 'csv' ? 'csv' : 'xlsx';
   let tz = 'UTC';
   try { if (req.query.tz) { new Intl.DateTimeFormat('en', { timeZone: String(req.query.tz) }); tz = String(req.query.tz); } } catch { /* keep UTC */ }
@@ -37,11 +39,14 @@ export const exportVisits = asyncHandler(async (req, res) => {
   if (aErr) throw aErr;
   const names = new Map(admins.map(a => [a.id, a.name]));
 
-  const rows = data.map(v => ({
-    name: v.full_name, mobile: v.mobile_number, org: v.organization, host: v.host_name, purpose: v.purpose,
-    status: v.status.replace('_', ' '), created: fmt(v.created_at), decision: fmt(v.decision_at),
-    by: v.decided_by ? names.get(v.decided_by) || '' : '', checkout: fmt(v.checkout_at)
-  }));
+  const rows = data.map(raw => {
+    const v = normalizeVisitStatus(raw);
+    return {
+      name: v.full_name, mobile: v.mobile_number, org: v.organization, host: v.host_name, purpose: v.purpose,
+      status: v.status.replace('_', ' '), created: fmt(v.created_at), decision: fmt(v.decision_at),
+      by: v.decided_by ? names.get(v.decided_by) || '' : '', checkout: fmt(v.checkout_at)
+    };
+  });
 
   await audit({
     actorId: req.user.id, action: 'VISITS_EXPORTED',

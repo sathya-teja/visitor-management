@@ -5,6 +5,7 @@ import { asyncHandler, AppError } from '../utils/errors.js';
 import { newToken, hashToken } from '../utils/tokens.js';
 import { audit } from '../services/auditService.js';
 import { notifyAdminsOfNewVisit } from '../services/visitNotifier.js';
+import { expireStaleVisits, isExpiredPending, normalizeVisitStatus } from '../services/visitExpiry.js';
 
 // Allowed photograph formats
 const ALLOWED_IMAGE_TYPES = {
@@ -158,8 +159,12 @@ export const status = asyncHandler(async (req, res) => {
     throw new AppError('Visit not found', 404);
   }
 
+  if (isExpiredPending(data)) {
+    await expireStaleVisits({ force: true });
+  }
+
   res.json({
-    visit: data
+    visit: normalizeVisitStatus(data)
   });
 
 });

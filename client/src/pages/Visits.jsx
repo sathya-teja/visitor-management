@@ -28,20 +28,22 @@ import { useNotifications } from '../context/NotificationContext';
 import { Alert, SkeletonCards, SkeletonRows } from '../layouts/ui';
 import { timeAgo } from '../utils/format';
 
-const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CHECKED_OUT'];
+const STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CHECKED_OUT', 'EXPIRED'];
 const STATUS_TABS = [
   { id: '', label: 'All visits' },
   { id: 'PENDING', label: 'Pending' },
   { id: 'APPROVED', label: 'Approved' },
   { id: 'REJECTED', label: 'Rejected' },
-  { id: 'CHECKED_OUT', label: 'Checked out' }
+  { id: 'CHECKED_OUT', label: 'Checked out' },
+  { id: 'EXPIRED', label: 'Expired' }
 ];
 const BLANK = { status: '', search: '', host: '', from: '', to: '' };
 const ACCENT = {
   PENDING: 'border-l-amber-400',
   APPROVED: 'border-l-emerald-500',
   REJECTED: 'border-l-rose-500',
-  CHECKED_OUT: 'border-l-sky-500'
+  CHECKED_OUT: 'border-l-sky-500',
+  EXPIRED: 'border-l-slate-300'
 };
 const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 const short = v =>
@@ -551,7 +553,7 @@ function VisitorDetailsModal({visit,busy,error,onClose,onDecide}){
   const refCode=visit.id?`#${String(visit.id).slice(0,8).toUpperCase()}`:'—';
   const timeline=[
     {label:'Registered',value:short(visit.created_at),active:true},
-    {label:'Decision',value:visit.decision_at?short(visit.decision_at):visit.status==='PENDING'?'Awaiting review':'—',active:Boolean(visit.decision_at)},
+    {label:'Decision',value:visit.decision_at?short(visit.decision_at):visit.status==='PENDING'?'Awaiting review':visit.status==='EXPIRED'?'Expired after 30m':'—',active:Boolean(visit.decision_at)},
     {label:'Checkout',value:visit.checkout_at?short(visit.checkout_at):visit.status==='APPROVED'?'Not checked out':'—',active:Boolean(visit.checkout_at)}
   ];
 

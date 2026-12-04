@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
+  Clock3,
   Download,
   LogOut,
   RefreshCw,
@@ -62,6 +63,14 @@ const ACTION_META = {
     accent: 'border-l-sky-500',
     iconBg: 'bg-sky-50 text-sky-600',
     Icon: LogOut
+  },
+  VISIT_EXPIRED: {
+    label: 'Request expired',
+    category: 'visitor',
+    badge: 'bg-slate-100 text-slate-700 ring-slate-200/70',
+    accent: 'border-l-slate-400',
+    iconBg: 'bg-slate-100 text-slate-600',
+    Icon: Clock3
   },
   VISITS_EXPORTED: {
     label: 'Records exported',

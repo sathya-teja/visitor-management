@@ -61,6 +61,13 @@ const STATUS_META = {
     banner: 'bg-sky-50/90 border-sky-100 text-sky-950',
     iconWrap: 'bg-sky-100 text-sky-700',
     Icon: LogOut
+  },
+  EXPIRED: {
+    title: 'Request expired',
+    subtitle: 'This request was not reviewed within 30 minutes and has expired.',
+    banner: 'bg-slate-100/90 border-slate-200 text-slate-900',
+    iconWrap: 'bg-slate-200 text-slate-600',
+    Icon: Clock3
   }
 };
 
@@ -255,7 +262,7 @@ export default function Status() {
                 <div className="mt-3 pt-3 border-t border-amber-200/70 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-800">
                   <span className="inline-flex items-center gap-2 font-medium">
                     <span className="h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
-                    Auto-updating live — no need to reload
+                    Auto-updating live · expires after 30 min if unreviewed
                   </span>
                   <button
                     type="button"
@@ -328,15 +335,29 @@ export default function Status() {
                     title={
                       visit.status === 'REJECTED'
                         ? 'Request declined'
-                        : visit.decision_at
-                          ? 'Request approved'
-                          : 'Administrator review'
+                        : visit.status === 'EXPIRED'
+                          ? 'Request expired'
+                          : visit.decision_at
+                            ? 'Request approved'
+                            : 'Administrator review'
                     }
-                    time={visit.decision_at ? formatDateTime(visit.decision_at) : 'Waiting for decision…'}
-                    state={visit.status === 'REJECTED' ? 'rejected' : visit.decision_at ? 'done' : 'active'}
-                    last={visit.status === 'REJECTED'}
+                    time={
+                      visit.decision_at
+                        ? formatDateTime(visit.decision_at)
+                        : visit.status === 'EXPIRED'
+                          ? formatDateTime(new Date(new Date(visit.created_at).getTime() + 30 * 60 * 1000))
+                          : 'Waiting for decision…'
+                    }
+                    state={
+                      visit.status === 'REJECTED' || visit.status === 'EXPIRED'
+                        ? 'rejected'
+                        : visit.decision_at
+                          ? 'done'
+                          : 'active'
+                    }
+                    last={visit.status === 'REJECTED' || visit.status === 'EXPIRED'}
                   />
-                  {visit.status !== 'REJECTED' && (
+                  {visit.status !== 'REJECTED' && visit.status !== 'EXPIRED' && (
                     <TimelineStep
                       title="Visitor checkout"
                       time={
@@ -371,7 +392,7 @@ export default function Status() {
                 </div>
               )}
 
-              {(visit.status === 'CHECKED_OUT' || visit.status === 'REJECTED') && (
+              {(visit.status === 'CHECKED_OUT' || visit.status === 'REJECTED' || visit.status === 'EXPIRED') && (
                 <div className="pt-4 border-t border-slate-100 text-center">
                   <Link to="/register" className="btn btn-secondary w-full sm:w-auto">
                     Register another visit
