@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {Link,useNavigate} from 'react-router-dom';
-import {AlertCircle,ArrowRight,Bell,ClipboardCheck,Eye,EyeOff,FileSpreadsheet,Loader2,Lock,Mail} from 'lucide-react';
+import {AlertCircle,ArrowUpRight,Bell,ClipboardCheck,Eye,EyeOff,FileSpreadsheet,Loader2,Lock,Mail} from 'lucide-react';
 import {useAuth} from '../context/AuthContext';
 import {messageOf} from '../services/api';
 import {FieldError} from '../layouts/ui';
@@ -31,34 +31,33 @@ export default function Login(){
   };
 
   return <div className="min-h-screen grid lg:grid-cols-2">
-    <aside className="hidden lg:flex flex-col justify-between dark-grid text-white p-12 relative overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none" style={{backgroundImage:'linear-gradient(rgba(255,255,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.04) 1px,transparent 1px)',backgroundSize:'48px 48px',maskImage:'radial-gradient(ellipse at 70% 20%,#000,transparent 75%)',WebkitMaskImage:'radial-gradient(ellipse at 70% 20%,#000,transparent 75%)'}}/>
-      <div className="relative"><Brand dark size="lg"/></div>
-      <div className="relative max-w-md">
-        <p className="eyebrow !text-blue-300">Visitor management</p>
-        <h2 className="text-5xl font-extrabold leading-[1.05] mt-4">Every visit, recorded and <span className="gradient-text">approved.</span></h2>
-        <p className="text-slate-300 mt-5 text-lg">A simple, secure portal for managing visitors at your organization.</p>
+    <aside className="hidden lg:flex flex-col justify-between pastel-hero p-12">
+      <div><Brand size="lg"/></div>
+      <div className="max-w-lg">
+        <p className="eyebrow">Visitor management</p>
+        <h2 className="text-5xl font-semibold leading-[1.12] mt-4"><span className="gradient-text">Every visit, recorded</span> and approved.</h2>
+        <p className="text-slate-600 mt-5 text-lg">A simple, secure portal for managing visitors at your organization.</p>
         <ul className="mt-9 space-y-3.5">
-          {FEATURES.map(([Icon,text])=><li key={text} className="flex items-center gap-3.5 text-slate-200 rounded-2xl border border-white/10 bg-white/5 backdrop-blur px-4 py-3">
-            <span className="p-2 rounded-xl bg-white/10 text-blue-300 shrink-0"><Icon size={18}/></span>{text}
+          {FEATURES.map(([Icon,text])=><li key={text} className="flex items-center gap-3.5 text-slate-800 rounded-2xl glass px-4 py-3.5 font-medium">
+            <span className="p-2 rounded-xl bg-blue-50 text-blue-700 shrink-0"><Icon size={18}/></span>{text}
           </li>)}
         </ul>
       </div>
-      <p className="relative text-xs text-slate-400">Authorized personnel only. Activity is recorded in the audit log.</p>
+      <p className="text-xs text-slate-500">Authorized personnel only. Activity is recorded in the audit log.</p>
     </aside>
 
     <main className="relative flex items-center justify-center p-4 sm:p-8 auth-bg">
       <div className="w-full max-w-md">
         <div className="lg:hidden mb-6 flex justify-center"><Brand/></div>
 
-        <form onSubmit={submit} noValidate className="panel p-6 sm:p-8">
+        <form onSubmit={submit} noValidate className="panel p-6 sm:p-9">
           <p className="eyebrow">Staff sign in</p>
-          <h1 className="text-3xl font-extrabold mt-2">Welcome back</h1>
+          <h1 className="text-3xl font-semibold mt-2">Welcome <span className="gradient-text">back</span></h1>
           <p className="muted text-sm mt-1.5 mb-6">Sign in to the visitor management dashboard.</p>
 
           {expired&&!error&&<div role="status" className="alert alert-warning mb-4"><AlertCircle size={18} className="shrink-0 mt-0.5"/><div>Your session expired. Please sign in again.</div></div>}
 
-          <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700">Email</label>
+          <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">Email</label>
           <div className="relative mt-1.5">
             <Mail size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
             <input id="login-email" required type="email" autoComplete="username" maxLength={255} value={email}
@@ -68,14 +67,14 @@ export default function Login(){
           </div>
           <FieldError id="login-email-err">{fe.email}</FieldError>
 
-          <label htmlFor="login-password" className="block text-sm font-semibold text-slate-700 mt-4">Password</label>
+          <label htmlFor="login-password" className="block text-sm font-medium text-slate-700 mt-4">Password</label>
           <div className="relative mt-1.5">
             <Lock size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"/>
             <input id="login-password" required type={show?'text':'password'} autoComplete="current-password" maxLength={200} value={password}
               onChange={e=>{setPassword(e.target.value);setFe(x=>({...x,password:''}));}}
               aria-invalid={!!fe.password} aria-describedby={fe.password?'login-password-err':undefined}
               className={`field block ${fe.password?'!border-red-400':''}`} style={{paddingLeft:40,paddingRight:46}}/>
-            <button type="button" onClick={()=>setShow(s=>!s)} aria-label={show?'Hide password':'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+            <button type="button" onClick={()=>setShow(s=>!s)} aria-label={show?'Hide password':'Show password'} aria-pressed={show} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100">
               {show?<EyeOff size={18}/>:<Eye size={18}/>}
             </button>
           </div>
@@ -84,7 +83,7 @@ export default function Login(){
           {error&&<div role="alert" className="alert alert-error mt-4"><AlertCircle size={18} className="shrink-0 mt-0.5"/><div>{error}</div></div>}
 
           <button disabled={busy} className="btn btn-primary w-full !py-3.5 mt-6 text-base">
-            {busy?<><Loader2 size={18} className="animate-spin"/> Signing in…</>:<>Sign in <ArrowRight size={18}/></>}
+            {busy?<><Loader2 size={18} className="animate-spin"/> Signing in…</>:<>Sign in <ArrowUpRight size={18}/></>}
           </button>
           <p className="text-xs muted mt-5 text-center">Admin accounts are provisioned by the Super Admin. Public registration is disabled.</p>
         </form>

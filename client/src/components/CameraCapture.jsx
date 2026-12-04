@@ -134,15 +134,15 @@ export default function CameraCapture({ onCapture }) {
   const ui = FACE_UI[face];
 
   return (
-    <div className="space-y-3">
-      <div className="relative overflow-hidden rounded-2xl bg-slate-900 aspect-[4/3] ring-1 ring-slate-200">
+    <div className="space-y-3 w-full min-w-0">
+      <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl bg-slate-900 aspect-[4/3] w-full ring-1 ring-slate-200">
         {photo
           ? <img src={photo} alt="Captured visitor" className="w-full h-full object-cover" />
           : <video ref={video} autoPlay playsInline muted className="w-full h-full object-cover" />}
 
         {!photo && !active && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center text-slate-300">
-            <div className="p-3 rounded-full bg-white/10"><Camera size={26} /></div>
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 text-center text-slate-300">
+            <div className="p-2.5 sm:p-3 rounded-full bg-white/10"><Camera size={24} /></div>
             <p className="text-sm font-medium">{starting ? 'Starting camera…' : 'Camera is off'}</p>
             {!starting && <p className="text-xs text-slate-400">Tap “Enable camera” to take your photo</p>}
           </div>
@@ -151,37 +151,37 @@ export default function CameraCapture({ onCapture }) {
         {active && !photo && (
           <>
             <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div className={`h-[85%] aspect-[3/4] rounded-[50%] border-2 border-dashed transition-colors ${ready ? 'border-emerald-400' : 'border-white/60'}`} />
+              <div className={`h-[78%] sm:h-[85%] aspect-[3/4] rounded-[50%] border-2 border-dashed transition-colors ${ready ? 'border-emerald-400' : 'border-white/60'}`} />
             </div>
-            <span role="status" className={`absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full text-white text-xs font-semibold px-3 py-1.5 ${ui.cls}`}>
+            <span role="status" className={`absolute bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 w-max max-w-[92%] text-center leading-snug rounded-full text-white text-[11px] sm:text-xs font-semibold px-3 py-1.5 ${ui.cls}`}>
               {ui.text}
             </span>
           </>
         )}
 
         {photo && (
-          <span className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold px-2.5 py-1">
+          <span className="absolute top-2.5 left-2.5 sm:top-3 sm:left-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-600 text-white text-xs font-semibold px-2.5 py-1">
             <Check size={13} strokeWidth={3} /> Photo captured
           </span>
         )}
       </div>
 
-      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {error && <p className="text-[13px] sm:text-sm text-red-600 break-words" role="alert">{error}</p>}
 
       <div className="flex gap-2">
         {photo ? (
           <button type="button" onClick={start} className="btn btn-secondary w-full"><RefreshCw size={16} /> Retake photo</button>
         ) : active ? (
           <>
-            <button type="button" onClick={capture} disabled={!ready} className="btn btn-primary flex-1"><Camera size={16} /> Capture photo</button>
-            <button type="button" onClick={start} className="btn btn-secondary"><RefreshCw size={16} /> Restart</button>
+            <button type="button" onClick={capture} disabled={!ready} className="btn btn-primary flex-1 min-w-0 !px-4"><Camera size={16} /> Capture photo</button>
+            <button type="button" onClick={start} className="btn btn-secondary shrink-0 !px-4" aria-label="Restart camera"><RefreshCw size={16} /><span className="hidden min-[380px]:inline"> Restart</span></button>
           </>
         ) : (
           <button type="button" onClick={start} disabled={starting} className="btn btn-primary w-full"><Camera size={16} /> {starting ? 'Starting…' : 'Enable camera'}</button>
         )}
       </div>
 
-      <p className="text-xs muted">A live camera capture with exactly one face is required. Camera access works on localhost or an HTTPS deployment.</p>
+      <p className="text-[11px] sm:text-xs muted leading-relaxed">A live camera capture with exactly one face is required. Camera access works on localhost or an HTTPS deployment.</p>
     </div>
   );
 }

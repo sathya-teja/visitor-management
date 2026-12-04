@@ -11,13 +11,13 @@ import {
   Loader2,
   LogOut,
   RefreshCw,
-  ShieldCheck,
   User,
   UserRound,
   XCircle
 } from 'lucide-react';
 import api, { messageOf } from '../services/api';
 import StatusBadge from '../components/StatusBadge';
+import Brand from '../components/Brand';
 import { Alert } from '../layouts/ui';
 
 const POLL_MS = 8000;
@@ -73,12 +73,12 @@ const STATUS_META = {
 
 function DetailItem({ icon: Icon, label, value, full = false }) {
   return (
-    <div className={`rounded-xl border border-slate-100 bg-slate-50/70 p-3.5 ${full ? 'sm:col-span-2' : ''}`}>
-      <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-        <Icon size={13} className="shrink-0" />
+    <div className={`rounded-2xl border border-slate-100 bg-white p-4 shadow-sm ${full ? 'sm:col-span-2' : ''}`}>
+      <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+        <span className="p-1.5 rounded-full bg-blue-50 text-blue-700"><Icon size={12} className="shrink-0" /></span>
         <span>{label}</span>
       </div>
-      <p className="mt-1 text-sm font-medium text-slate-900 break-words whitespace-pre-line">{value || '—'}</p>
+      <p className="mt-2 text-sm font-medium text-slate-900 break-words whitespace-pre-line">{value || '—'}</p>
     </div>
   );
 }
@@ -90,7 +90,7 @@ function TimelineStep({ title, time, state, last = false }) {
       : state === 'rejected'
         ? 'bg-rose-500 ring-rose-100'
         : state === 'active'
-          ? 'bg-amber-500 ring-amber-100 animate-pulse'
+          ? 'bg-blue-600 ring-blue-100 animate-pulse'
           : 'bg-slate-300 ring-slate-100';
 
   return (
@@ -203,19 +203,13 @@ export default function Status() {
   const refCode = visit?.id ? `#${String(visit.id).slice(0, 8).toUpperCase()}` : '—';
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-blue-50 via-slate-50 to-slate-50 py-6 sm:py-10 px-4">
+    <div className="min-h-screen py-6 sm:py-10 px-4">
       <div className="max-w-2xl mx-auto">
-        <div className="text-center mb-6">
-          <div className="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-full pl-1.5 pr-3.5 py-1.5 shadow-sm mb-3">
-            <span className="bg-blue-600 text-white p-1.5 rounded-full">
-              <ShieldCheck size={16} />
-            </span>
-            <span className="text-sm font-semibold">
-              Visitor<span className="text-blue-600">Desk</span>
-            </span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-slate-900">Visitor pass &amp; status</h1>
-          <p className="muted text-sm mt-1">Keep this private link to check your approval or record checkout.</p>
+        <div className="flex justify-center mb-8"><Brand /></div>
+        <div className="text-center mb-7">
+          <p className="eyebrow">Visitor pass</p>
+          <h1 className="text-3xl sm:text-4xl font-semibold mt-2 leading-tight"><span className="gradient-text">Pass</span> &amp; status</h1>
+          <p className="muted text-sm mt-2">Keep this private link to check your approval or record checkout.</p>
         </div>
 
         {loc.state?.newVisit && (
@@ -240,17 +234,17 @@ export default function Status() {
         {!visit && !error && <StatusSkeleton />}
 
         {visit && meta && (
-          <div className="panel overflow-hidden">
+          <div className="panel overflow-hidden !rounded-[28px]">
             {/* Status header banner */}
-            <div className={`border-b px-5 py-4 sm:px-7 sm:py-5 ${meta.banner}`}>
+            <div className={`border-b px-5 py-5 sm:px-8 sm:py-6 ${meta.banner}`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="flex items-start gap-3.5 min-w-0">
-                  <div className={`p-2.5 rounded-xl shrink-0 ${meta.iconWrap}`}>
+                  <div className={`p-3 rounded-2xl shrink-0 ${meta.iconWrap}`}>
                     <StatusIcon size={22} />
                   </div>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-lg font-bold leading-snug">{meta.title}</h2>
+                      <h2 className="text-lg font-semibold leading-snug">{meta.title}</h2>
                       <StatusBadge status={visit.status} />
                     </div>
                     <p className="text-sm opacity-85 mt-0.5">{meta.subtitle}</p>
@@ -277,11 +271,11 @@ export default function Status() {
               )}
             </div>
 
-            <div className="p-5 sm:p-7 space-y-6">
+            <div className="p-5 sm:p-8 space-y-7">
               {/* Visitor identity bar */}
               <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-100">
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="avatar !w-11 !h-11 !text-base shrink-0">
+                  <div className="avatar !w-12 !h-12 !text-base shrink-0">
                     {visit.full_name?.[0]?.toUpperCase() || '?'}
                   </div>
                   <div className="min-w-0">
@@ -290,7 +284,7 @@ export default function Status() {
                   </div>
                 </div>
 
-                <button type="button" onClick={copyLink} className="btn btn-secondary !py-2 !px-3 text-xs">
+                <button type="button" onClick={copyLink} className="btn btn-secondary !py-2 !px-4 text-xs">
                   {copied ? (
                     <>
                       <Check size={14} className="text-emerald-600" /> Link copied
@@ -305,7 +299,7 @@ export default function Status() {
 
               {/* Structured visit details */}
               <section aria-labelledby="visit-details-heading">
-                <h3 id="visit-details-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
+                <h3 id="visit-details-heading" className="eyebrow mb-3">
                   Visit details
                 </h3>
                 <div className="grid sm:grid-cols-2 gap-3">
@@ -318,7 +312,7 @@ export default function Status() {
               </section>
 
               {visit.status === 'REJECTED' && visit.rejection_reason && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-sm text-rose-900">
+                <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 text-sm text-rose-900">
                   <p className="text-xs font-semibold uppercase tracking-wide text-rose-700 mb-1">Reason provided</p>
                   <p className="break-words">{visit.rejection_reason}</p>
                 </div>
@@ -326,7 +320,7 @@ export default function Status() {
 
               {/* Visit timeline */}
               <section aria-labelledby="visit-timeline-heading" className="pt-1">
-                <h3 id="visit-timeline-heading" className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3.5">
+                <h3 id="visit-timeline-heading" className="eyebrow mb-3.5">
                   Activity timeline
                 </h3>
                 <ol className="m-0 p-0 list-none">
@@ -377,7 +371,7 @@ export default function Status() {
               {/* Actions */}
               {visit.status === 'APPROVED' && (
                 <div className="pt-4 border-t border-slate-100 space-y-2">
-                  <button type="button" onClick={checkout} disabled={busy} className="btn btn-primary w-full !py-3">
+                  <button type="button" onClick={checkout} disabled={busy} className="btn btn-dark w-full !py-3.5">
                     {busy ? (
                       <>
                         <Loader2 size={17} className="animate-spin" /> Recording checkout…
@@ -394,7 +388,7 @@ export default function Status() {
 
               {(visit.status === 'CHECKED_OUT' || visit.status === 'REJECTED' || visit.status === 'EXPIRED') && (
                 <div className="pt-4 border-t border-slate-100 text-center">
-                  <Link to="/register" className="btn btn-secondary w-full sm:w-auto">
+                  <Link to="/register" className="btn btn-primary w-full sm:w-auto">
                     Register another visit
                   </Link>
                 </div>
