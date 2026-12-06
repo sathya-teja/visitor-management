@@ -1,6 +1,6 @@
 import { Router } from 'express'; import multer from 'multer';
 import { exportVisits } from '../controllers/exportController.js';
-import { signIn,me } from '../controllers/authController.js'; import { register,status,checkout } from '../controllers/visitorController.js'; import { listVisits,decideVisit,stats,admins,createAdmin,toggleAdmin,logs,notifications } from '../controllers/adminController.js'; import { authenticate,allowRoles } from '../middleware/auth.js';
+import { signIn,me } from '../controllers/authController.js'; import { register,status,checkout } from '../controllers/visitorController.js'; import { listVisits,visitPhoto,decideVisit,stats,admins,createAdmin,toggleAdmin,logs,notifications } from '../controllers/adminController.js'; import { authenticate,allowRoles } from '../middleware/auth.js';
 import { AppError } from '../utils/errors.js';
 
 const router=Router();
@@ -20,7 +20,7 @@ router.param('token',(_req,_res,next,v)=>TOKEN.test(v)?next():next(new AppError(
 
 router.post('/auth/login',signIn); router.get('/auth/me',authenticate,me);
 router.post('/public/visits',upload.single('photo'),register); router.get('/public/visits/status/:token',status); router.post('/public/visits/checkout/:token',checkout);
-router.use('/admin',authenticate); router.get('/admin/stats',stats); router.get('/admin/visits',listVisits); router.post('/admin/visits/:id/:decision',allowRoles('ADMIN','SUPER_ADMIN'),decideVisit); router.get('/admin/logs',logs);
+router.use('/admin',authenticate); router.get('/admin/stats',stats); router.get('/admin/visits',listVisits); router.get('/admin/visits/:id/photo',allowRoles('ADMIN','SUPER_ADMIN'),visitPhoto); router.post('/admin/visits/:id/:decision',allowRoles('ADMIN','SUPER_ADMIN'),decideVisit); router.get('/admin/logs',logs);
 router.get('/admin/notifications',notifications);
 router.get('/admin/visits/export',allowRoles('ADMIN','SUPER_ADMIN'),exportVisits);
 router.get('/admin/accounts',allowRoles('SUPER_ADMIN'),admins); router.post('/admin/accounts',allowRoles('SUPER_ADMIN'),createAdmin); router.patch('/admin/accounts/:id/status',allowRoles('SUPER_ADMIN'),toggleAdmin);

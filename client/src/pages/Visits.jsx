@@ -4,6 +4,7 @@ import {
   Building2,
   Calendar,
   Check,
+  ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock3,
@@ -65,6 +66,8 @@ export default function Visits() {
     const s = params.get('status');
     return { ...BLANK, status: STATUSES.includes(s) ? s : '' };
   });
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, totalPages: 1 });
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState('');
@@ -72,6 +75,7 @@ export default function Visits() {
   const [showFilters, setShowFilters] = useState(false);
   const { refresh, newArrivals, pendingCount } = useNotifications();
   const seq = useRef(0);
+  const prevFilters = useRef(f);
 
   // A ?status= link (from the Overview cards) only seeds the filter; drop it from the URL afterwards.
   useEffect(() => {
@@ -82,11 +86,14 @@ export default function Visits() {
     }
   }, []);
 
-  const set = (k, v) => setF(s => ({ ...s, [k]: v }));
+  const set = (k, v) => {
+    setPage(1);
+    setF(s => ({ ...s, [k]: v }));
+  };
   const activeCount = Object.values(f).filter(Boolean).length;
   const extraCount = [f.host, f.from, f.to].filter(Boolean).length;
 
-  const query = () => ({
+  const filterQuery = () => ({
     status: f.status || undefined,
     search: f.search.trim() || undefined,
     host: f.host.trim() || undefined,
@@ -98,11 +105,15 @@ export default function Visits() {
     const n = ++seq.current;
     if (!silent) setLoading(true);
     return api
-      .get('/admin/visits', { params: query() })
+      .get('/admin/visits', { params: { ...filterQuery(), page } })
       .then(r => {
         if (n === seq.current) {
-          setVisits(r.data.visits);
+          const list = r.data.visits || [];
+          const p = r.data.pagination || { page, pageSize: 20, total: list.length, totalPages: 1 };
+          setVisits(list);
+          setPagination(p);
           setError('');
+          if (p.total > 0 && page > p.totalPages) setPage(p.totalPages);
         }
       })
       .catch(e => {
@@ -114,9 +125,15 @@ export default function Visits() {
   };
 
   useEffect(() => {
+    const filtersChanged = prevFilters.current !== f;
+    prevFilters.current = f;
+    if (!filtersChanged) {
+      load();
+      return;
+    }
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
-  }, [f]);
+  }, [f, page]);
 
   const loadRef = useRef(load);
   loadRef.current = load;
@@ -170,6 +187,7 @@ export default function Visits() {
 
   const preset = days => {
     const r = presetRange(days);
+    setPage(1);
     setF(x => ({ ...x, ...r }));
   };
 
@@ -199,7 +217,7 @@ export default function Visits() {
     setError('');
     try {
       const r = await api.get('/admin/visits/export', {
-        params: { ...query(), format, tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
+        params: { ...filterQuery(), format, tz: Intl.DateTimeFormat().resolvedOptions().timeZone },
         responseType: 'blob'
       });
       const url = URL.createObjectURL(r.data);
@@ -370,7 +388,14 @@ export default function Visits() {
               );
             })}
             {activeCount > 0 && (
-              <button type="button" onClick={() => setF(BLANK)} className="btn btn-secondary !py-1.5 !px-2.5 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setF(BLANK);
+                }}
+                className="btn btn-secondary !py-1.5 !px-2.5 text-xs"
+              >
                 <RotateCcw size={13} /> Clear ({activeCount})
               </button>
             )}
@@ -389,8 +414,8 @@ export default function Visits() {
           'Loading records…'
         ) : (
           <>
-            {visits.length} record{visits.length === 1 ? '' : 's'}
-            {visits.length >= 500 && ' (showing the latest 500 — narrow the filters; export includes up to 10,000)'}
+            {pagination.total} record{pagination.total === 1 ? '' : 's'}
+            {pagination.totalPages > 1 && ` · Page ${pagination.page} of ${pagination.totalPages}`}
           </>
         )}
       </p>
@@ -532,8 +557,98 @@ export default function Visits() {
         </table>
       </div>
 
+      {!loading && pagination.total > 0 && (
+        <PaginationBar
+          page={pagination.page}
+          totalPages={pagination.totalPages}
+          total={pagination.total}
+          pageSize={pagination.pageSize}
+          onPageChange={next => {
+            setPage(next);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+        />
+      )}
+
       {selected && <VisitorDetailsModal visit={selected} busy={busy} error={error} onClose={() => setSelected(null)} onDecide={decide} />}
     </>
+  );
+}
+
+function getPageNumbers(current, total) {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages = [1];
+  if (current > 3) pages.push('…');
+  for (let p = Math.max(2, current - 1); p <= Math.min(total - 1, current + 1); p++) pages.push(p);
+  if (current < total - 2) pages.push('…');
+  pages.push(total);
+  return pages;
+}
+
+function PaginationBar({ page, totalPages, total, pageSize, onPageChange }) {
+  const start = (page - 1) * pageSize + 1;
+  const end = Math.min(page * pageSize, total);
+  const pages = getPageNumbers(page, totalPages);
+
+  return (
+    <div className="panel mt-4 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <p className="text-xs sm:text-sm muted">
+        Showing <span className="font-semibold text-slate-800">{start}–{end}</span> of{' '}
+        <span className="font-semibold text-slate-800">{total}</span>
+      </p>
+
+      {totalPages > 1 && (
+        <nav className="flex items-center gap-1" aria-label="Pagination">
+          <button
+            type="button"
+            disabled={page <= 1}
+            onClick={() => onPageChange(page - 1)}
+            className="btn btn-secondary !py-1.5 !px-2.5 text-xs"
+            aria-label="Previous page"
+          >
+            <ChevronLeft size={15} />
+            <span className="hidden sm:inline">Previous</span>
+          </button>
+
+          <div className="hidden min-[420px]:flex items-center gap-1">
+            {pages.map((p, idx) =>
+              p === '…' ? (
+                <span key={`gap-${idx}`} className="px-2 text-xs muted select-none">
+                  …
+                </span>
+              ) : (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => onPageChange(p)}
+                  aria-current={p === page ? 'page' : undefined}
+                  className={`min-w-8 h-8 px-2 rounded-lg text-xs font-semibold transition-colors ${
+                    p === page ? 'bg-blue-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {p}
+                </button>
+              )
+            )}
+          </div>
+
+          <span className="min-[420px]:hidden text-xs font-medium text-slate-600 px-2">
+            {page} / {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+            className="btn btn-secondary !py-1.5 !px-2.5 text-xs"
+            aria-label="Next page"
+          >
+            <span className="hidden sm:inline">Next</span>
+            <ChevronRight size={15} />
+          </button>
+        </nav>
+      )}
+    </div>
   );
 }
 
@@ -550,6 +665,18 @@ function ModalField({icon:Icon,label,children,full=false}){
 }
 
 function VisitorDetailsModal({visit,busy,error,onClose,onDecide}){
+  const [photo,setPhoto]=useState({url:null,loading:true,error:''});
+  const [photoAttempt,setPhotoAttempt]=useState(0);
+
+  useEffect(()=>{
+    let cancelled=false;
+    setPhoto({url:null,loading:true,error:''});
+    api.get(`/admin/visits/${visit.id}/photo`)
+      .then(r=>{if(!cancelled)setPhoto({url:r.data.photoUrl||null,loading:false,error:''});})
+      .catch(e=>{if(!cancelled)setPhoto({url:null,loading:false,error:messageOf(e)});});
+    return()=>{cancelled=true;};
+  },[visit.id,photoAttempt]);
+
   const refCode=visit.id?`#${String(visit.id).slice(0,8).toUpperCase()}`:'—';
   const timeline=[
     {label:'Registered',value:short(visit.created_at),active:true},
@@ -583,9 +710,13 @@ function VisitorDetailsModal({visit,busy,error,onClose,onDecide}){
             {/* Live photo */}
             <div className="md:col-span-2">
               <div className="relative aspect-[4/3] md:aspect-[3/4] w-full overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-slate-200">
-                {visit.photoUrl ? (
+                {photo.loading ? (
+                  <div className="skeleton w-full h-full flex items-center justify-center">
+                    <Loader2 size={24} className="animate-spin text-slate-400"/>
+                  </div>
+                ) : photo.url ? (
                   <>
-                    <img src={visit.photoUrl} alt={visit.full_name} className="w-full h-full object-cover"/>
+                    <img src={photo.url} alt={visit.full_name} className="w-full h-full object-cover"/>
                     <span className="absolute bottom-2.5 left-2.5 rounded-full bg-slate-900/75 backdrop-blur-sm text-white text-[11px] font-medium px-2.5 py-1">
                       Live capture
                     </span>
@@ -593,7 +724,12 @@ function VisitorDetailsModal({visit,busy,error,onClose,onDecide}){
                 ) : (
                   <div className="w-full h-full flex flex-col items-center justify-center gap-2 text-slate-400 p-4 text-center">
                     <User size={28}/>
-                    <span className="text-xs font-medium">Photo unavailable</span>
+                    <span className="text-xs font-medium">{photo.error || 'Photo unavailable'}</span>
+                    {photo.error && (
+                      <button type="button" onClick={()=>setPhotoAttempt(a=>a+1)} className="btn btn-secondary !py-1 !px-2.5 text-xs mt-1">
+                        <RefreshCw size={12}/> Retry
+                      </button>
+                    )}
                   </div>
                 )}
               </div>

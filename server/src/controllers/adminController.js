@@ -1,7 +1,59 @@
 import bcrypt from 'bcryptjs'; import { supabase,env } from '../config/supabase.js'; import { adminSchema, parse } from '../validators/schemas.js'; import { asyncHandler,AppError } from '../utils/errors.js'; import { audit } from '../services/auditService.js';
 import { applyVisitFilters } from '../services/visitFilters.js';
 import { expireStaleVisits, isExpiredPending, normalizeVisitStatus, pendingCutoffIso } from '../services/visitExpiry.js';
-export const listVisits=asyncHandler(async(req,res)=>{ await expireStaleVisits(); let q=supabase.from('visits').select('id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by,photo_path').order('created_at',{ascending:false}).limit(500); q=applyVisitFilters(q,req.query); const {data,error}=await q; if(error) throw error; const visits=await Promise.all(data.map(async v=>{const {data:signed}=await supabase.storage.from(env.bucket).createSignedUrl(v.photo_path,300); return {...normalizeVisitStatus(v),photoUrl:signed?.signedUrl||null};})); res.json({visits}); });
+const VISIT_PAGE_SIZE = 20;
+
+export const listVisits = asyncHandler(async (req, res) => {
+  await expireStaleVisits();
+  const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const from = (page - 1) * VISIT_PAGE_SIZE;
+  const to = from + VISIT_PAGE_SIZE - 1;
+
+  let q = supabase
+    .from('visits')
+    .select(
+      'id,full_name,mobile_number,organization,purpose,host_name,status,created_at,decision_at,checkout_at,decided_by',
+      { count: 'exact' }
+    )
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false });
+
+  q = applyVisitFilters(q, req.query);
+  const { data, count, error } = await q.range(from, to);
+  if (error) throw error;
+
+  const total = count || 0;
+  const totalPages = Math.max(1, Math.ceil(total / VISIT_PAGE_SIZE));
+
+  res.json({
+    visits: (data || []).map(normalizeVisitStatus),
+    pagination: {
+      page,
+      pageSize: VISIT_PAGE_SIZE,
+      total,
+      totalPages
+    }
+  });
+});
+
+export const visitPhoto = asyncHandler(async (req, res) => {
+  const { data, error } = await supabase
+    .from('visits')
+    .select('id, photo_path')
+    .eq('id', req.params.id)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new AppError('Visit not found', 404);
+  if (!data.photo_path) return res.json({ photoUrl: null });
+
+  const { data: signed, error: signError } = await supabase.storage
+    .from(env.bucket)
+    .createSignedUrl(data.photo_path, 300);
+
+  if (signError) throw new AppError('Unable to load visitor photograph', 500);
+  res.json({ photoUrl: signed?.signedUrl || null });
+});
 export const decideVisit = asyncHandler(async (req, res) => {
   // Convert frontend action into database status
   const decisionMap = {
