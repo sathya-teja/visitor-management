@@ -16,7 +16,7 @@ export default function AdminLayout(){
     <div className={`sidebar-overlay ${open?'open':''}`} onClick={()=>setOpen(false)}/>
     <aside className={`sidebar ${open?'open':''}`}>
       <div className="flex items-center justify-between mb-9">
-        <Brand subtitle="Management portal"/>
+        <Brand />
         <button className="md:hidden text-slate-500 p-1" onClick={()=>setOpen(false)} aria-label="Close menu"><X size={20}/></button>
       </div>
       <p className="eyebrow !text-slate-400 px-4 mb-2">Navigate</p>
